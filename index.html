@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>TANKHEAD M4 Sherman Firefly &amp; Trio Sci-Fi — 7.0cm WebXR (Quest 3S)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: #242942;
+      font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
+
+    /* HUD Superior Glassmorphism Sci-Fi */
+    #hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 10;
+      background: linear-gradient(135deg, rgba(16, 20, 36, 0.90), rgba(28, 33, 56, 0.84));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 14px; padding: 10px 14px; max-width: 600px; pointer-events: auto;
+    }
+    .hud-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; flex-wrap: wrap; }
+    .hud-title { font-size: 12.5px; font-weight: 800; letter-spacing: 0.6px; color: #38bdf8; text-transform: uppercase; }
+    .status-pill {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      background: rgba(52, 211, 153, 0.16); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.5);
+    }
+    .status-pill.mech {
+      background: rgba(197, 216, 109, 0.18); color: #ecfccb; border-color: rgba(197, 216, 109, 0.6);
+    }
+    .status-pill.auto {
+      background: rgba(251, 191, 36, 0.16); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
+    }
+    .hud-sub { font-size: 10.5px; color: #cbd5e1; margin-bottom: 7px; line-height: 1.38; }
+    .hud-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    button.tac-btn {
+      appearance: none; border: 1px solid rgba(148, 163, 184, 0.34);
+      background: linear-gradient(180deg, #222940, #141929);
+      color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 6px 10px;
+      border-radius: 9px; cursor: pointer; transition: all 0.14s ease;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    button.tac-btn:hover { border-color: #38bdf8; color: #ffffff; transform: translateY(-1px); }
+    button.tac-btn:active { transform: translateY(0) scale(0.97); }
+    button.tac-btn.ar-primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: #7dd3fc; color: #fff; }
+    button.tac-btn.active { background: linear-gradient(135deg, #0284c7, #1d4ed8); border-color: #7dd3fc; color: #fff; }
+    button.tac-btn.fire-btn { border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    button.tac-btn.squad-on { background: linear-gradient(135deg, #059669, #047857); border-color: #6ee7b7; color: #fff; }
+
+    #toast {
+      position: fixed; top: 14px; right: 14px; z-index: 12;
+      background: rgba(15, 20, 36, 0.94); border: 1px solid rgba(56, 189, 248, 0.72);
+      color: #e0f2fe; padding: 8px 14px; border-radius: 10px;
+      font-size: 11.5px; font-weight: 700; opacity: 0; transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; max-width: 360px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    #toast.visible { opacity: 1; transform: translateY(0); }
+
+    #context-prompt {
+      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 11;
+      background: rgba(14, 165, 233, 0.24); border: 1px solid rgba(56, 189, 248, 0.85);
+      color: #e0f2fe; padding: 6px 14px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; pointer-events: none;
+      opacity: 0; transition: opacity 0.2s ease; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+    #context-prompt.visible { opacity: 1; }
+
+    #bottom-bar {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+      background: rgba(16, 20, 36, 0.90); backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 14px;
+      padding: 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      max-width: 97vw; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    .bar-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+
+    @media (max-width: 720px) {
+      #hud-top { max-width: calc(100vw - 24px); padding: 8px 10px; }
+      button.tac-btn { font-size: 10px; padding: 5px 8px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="toast">Tripulação em descanso autônomo</div>
+  <div id="context-prompt">🚪 Perto do TANKHEAD — Aperte [E] para entrar!</div>
+
+  <!-- HUD Superior -->
+  <div id="hud-top">
+    <div class="hud-header">
+      <span class="hud-title">TANKHEAD "TEMPEST" &amp; Trio Sci-Fi 7.0cm XR</span>
+      <span id="status-pill" class="status-pill auto">👁️ MODO AUTÔNOMO • Descansando</span>
+    </div>
+    <div class="hud-sub">
+      Clique em um personagem para comandar e leve-o até o <b>TANKHEAD</b> + <b>E</b> para entrar individualmente • No <b>Mech:</b> <b>Q/E</b> (ou <b>J/L</b>) gira a torre <b>360°</b> • <b>Z / X Esq.</b> desembarca todos • <b>F</b> atira • <b>Esc</b> soltar controle
+    </div>
+    <div class="hud-row">
+      <button id="btn-xr" class="tac-btn ar-primary">🥽 AR (Quest 3S)</button>
+      <button id="btn-auto" class="tac-btn active">👁️ Autônomo (Esc)</button>
+      <button id="btn-squad" class="tac-btn">🤝 Formar Equipe</button>
+      <button id="btn-embark" class="tac-btn fire-btn">🚪 Entrar / Sair (E)</button>
+      <button id="btn-disembark-all" class="tac-btn fire-btn">🚪 Desembarcar Todos (Z / X Esq.)</button>
+      <button id="btn-cabin" class="tac-btn">🔓 Cabine (O)</button>
+      <button id="btn-light" class="tac-btn">🌙 Estúdio Sci-Fi</button>
+      <button id="btn-reset" class="tac-btn">🎯 Respawn (X)</button>
+    </div>
+  </div>
+
+  <!-- Barra Inferior -->
+  <div id="bottom-bar">
+    <div class="bar-row" id="roster-row"></div>
+    <div class="bar-row">
+      <button id="btn-action" class="tac-btn">⚡ Ação / Tiro (F)</button>
+      <button id="btn-draw" class="tac-btn">🔧 Equipamento (Q / X Esq.)</button>
+      <button id="btn-crouch" class="tac-btn">🧎 Agachar (C)</button>
+      <button id="btn-turret-l" class="tac-btn fire-btn">⟲ Torre 360°</button>
+      <button id="btn-turret-r" class="tac-btn fire-btn">⟳ Torre 360°</button>
+      <button id="btn-cannon" class="tac-btn fire-btn">💥 17-pdr (1)</button>
+      <button id="btn-mg" class="tac-btn fire-btn">🔫 .50 MG (2)</button>
+      <button id="btn-punch" class="tac-btn fire-btn">✊ Soco (3)</button>
+      <button id="cam-lineup" class="tac-btn active">🎥 Formação</button>
+      <button id="cam-cockpit" class="tac-btn">🖥️ Cockpit</button>
+      <button id="cam-rearwin" class="tac-btn">🪟 Janela Costas</button>
+      <button id="cam-close" class="tac-btn">🔍 Close Líder</button>
+      <button id="cam-free" class="tac-btn">🔄 Livre</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. CONSTANTES WEBXR (7.0 CM REAL POR HUMANO), ANTI-DRIFT & SCRATCH MATH
+    // =========================================================================
+    const AR_WORLD_SCALE = 0.070 / 1.75; // 0.04 => Humano 1.75m = 7.0cm | Tankhead 6.3m = 25.2cm
+    const HUMAN_SCALE = 1.75;
+    const DISABLE_LEFT_THUMBSTICK = true; // Bloqueio rígido contra drift do analógico esquerdo
+    const ARENA_LIMIT = 14.0;
+
+    const _vA = new THREE.Vector3();
+    const _vB = new THREE.Vector3();
+    const _vC = new THREE.Vector3();
+    const _vD = new THREE.Vector3();
+    const _vCamFwd = new THREE.Vector3();
+    const _vCamRight = new THREE.Vector3();
+    const _vMoveDir = new THREE.Vector3();
+    const _qA = new THREE.Quaternion();
+    const _vUp = new THREE.Vector3(0, 1, 0);
+
+    const container = document.getElementById('canvas-container');
+    const toastEl = document.getElementById('toast');
+    const contextPrompt = document.getElementById('context-prompt');
+    const statusPill = document.getElementById('status-pill');
+    const rosterRow = document.getElementById('roster-row');
+
+    const btnXr = document.getElementById('btn-xr');
+    const btnAuto = document.getElementById('btn-auto');
+    const btnSquad = document.getElementById('btn-squad');
+    const btnEmbark = document.getElementById('btn-embark');
+    const btnDisembarkAll = document.getElementById('btn-disembark-all');
+    const btnCabin = document.getElementById('btn-cabin');
+    const btnLight = document.getElementById('btn-light');
+    const btnReset = document.getElementById('btn-reset');
+    const btnAction = document.getElementById('btn-action');
+    const btnDraw = document.getElementById('btn-draw');
+    const btnCrouch = document.getElementById('btn-crouch');
+    const btnTurretL = document.getElementById('btn-turret-l');
+    const btnTurretR = document.getElementById('btn-turret-r');
+    const btnCannon = document.getElementById('btn-cannon');
+    const btnMg = document.getElementById('btn-mg');
+    const btnPunch = document.getElementById('btn-punch');
+    const camLineupBtn = document.getElementById('cam-lineup');
+    const camCockpitBtn = document.getElementById('cam-cockpit');
+    const camRearWinBtn = document.getElementById('cam-rearwin');
+    const camCloseBtn = document.getElementById('cam-close');
+    const camFreeBtn = document.getElementById('cam-free');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('visible');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2500);
+    }
+
+    // =========================================================================
+    // 2. ÁUDIO PROCEDURAL (SCI-FI + DIESEL + CANHÃO 17-PDR + PASSOS + RECRUTAR)
+    // =========================================================================
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let dieselOsc = null;
+    let dieselGain = null;
+
+    function ensureAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+          const len = audioCtx.sampleRate * 1.5;
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+          dieselOsc = audioCtx.createOscillator();
+          const flt = audioCtx.createBiquadFilter();
+          dieselGain = audioCtx.createGain();
+          dieselOsc.type = 'sawtooth';
+          dieselOsc.frequency.value = 34;
+          flt.type = 'lowpass';
+          flt.frequency.value = 95;
+          dieselGain.gain.value = 0.0;
+          dieselOsc.connect(flt).connect(dieselGain).connect(audioCtx.destination);
+          dieselOsc.start();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      } catch (_) {}
+    }
+
+    function updateDieselAudio(speedRatio, active) {
+      if (!audioCtx || !dieselGain || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      if (!active) { dieselGain.gain.setTargetAtTime(0, now, 0.10); return; }
+      dieselOsc.frequency.setTargetAtTime(34 + speedRatio * 26, now, 0.08);
+      dieselGain.gain.setTargetAtTime(0.022 + speedRatio * 0.030, now, 0.12);
+    }
+
+    function playSciFiActionSound(kind, quiet = false) {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const v = quiet ? 0.28 : 1.0;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      if (kind === 'wrench') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1480, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.19);
+        g.gain.setValueAtTime(0.09 * v, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+      } else if (kind === 'blaster') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(1250, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+        g.gain.setValueAtTime(0.13 * v, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.30);
+        g.gain.setValueAtTime(0.11 * v, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      }
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.34);
+    }
+
+    function playClickSound(pitch = 920) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.6, now + 0.045);
+      g.gain.setValueAtTime(0.05, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.055);
+    }
+
+    function playFootstep(sprint = false) {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(sprint ? 128 : 96, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.055);
+      g.gain.setValueAtTime(sprint ? 0.042 : 0.026, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.065);
+    }
+
+    function playRecruitChirp(dismiss = false) {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(dismiss ? 780 : 620, now);
+      osc.frequency.exponentialRampToValueAtTime(dismiss ? 420 : 980, now + 0.09);
+      g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.12);
+    }
+
+    function play17PdrCannonSound() {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(118, t); osc.frequency.exponentialRampToValueAtTime(24, t + 0.42);
+      g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.48);
+      if (noiseBuffer) {
+        const n = audioCtx.createBufferSource(); n.buffer = noiseBuffer;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(1200, t); lp.frequency.exponentialRampToValueAtTime(160, t + 0.52);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.32, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        n.connect(lp).connect(ng).connect(audioCtx.destination);
+        n.start(t); n.stop(t + 0.58);
+      }
+    }
+
+    function playBrowning50Sound() {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(170, t); osc.frequency.exponentialRampToValueAtTime(44, t + 0.08);
+      g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.095);
+    }
+
+    function playHeavyStepSound() {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(68, t); osc.frequency.exponentialRampToValueAtTime(24, t + 0.16);
+      g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.19);
+    }
+
+    function playHydraulicCabin(opening = true) {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(opening ? 95 : 185, now);
+      osc.frequency.exponentialRampToValueAtTime(opening ? 210 : 72, now + 0.48);
+      const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 340;
+      g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.10, now + 0.06); g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      osc.connect(flt).connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.55);
+    }
+
+    // =========================================================================
+    // 3. CENA, ILUMINAÇÃO SCI-FI & DUAL-MODE ZERO NÉVOA EM AR
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const scifiBg = new THREE.Color(0x2c3250);
+    const brightBg = new THREE.Color(0x3a4560);
+    scene.background = scifiBg;
+    scene.fog = null;
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.01, 180);
+    camera.position.set(4.8, 4.0, 9.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+    renderer.xr.enabled = true;
+    if (renderer.xr.setFoveation) renderer.xr.setFoveation(1.0);
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.72;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.target.set(0, 2.2, 0.4);
+    controls.minDistance = 1.6;
+    controls.maxDistance = 28;
+    controls.maxPolarAngle = Math.PI * 0.492;
+
+    const hemiLight = new THREE.HemisphereLight(0xf1f5ff, 0x262b44, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff4e2, 2.40);
+    dirLight.position.set(8.5, 14.5, 10.0);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 48;
+    const sd = 12.0;
+    dirLight.shadow.camera.left = -sd; dirLight.shadow.camera.right = sd;
+    dirLight.shadow.camera.top = sd; dirLight.shadow.camera.bottom = -sd;
+    dirLight.shadow.bias = -0.0004; dirLight.shadow.radius = 2.2;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.05);
+    rimLight.position.set(-9, 8, -8);
+    scene.add(rimLight);
+
+    const xrState = { isAR: false };
+    let isSciFiLight = true;
+
+    function applyLightingPreset() {
+      if (xrState.isAR) return;
+      if (isSciFiLight) {
+        scene.background = scifiBg;
+        hemiLight.intensity = 0.95;
+        dirLight.intensity = 2.40;
+        rimLight.intensity = 1.05;
+        btnLight.textContent = '🌙 Estúdio Sci-Fi';
+      } else {
+        scene.background = brightBg;
+        hemiLight.intensity = 1.25;
+        dirLight.intensity = 2.75;
+        rimLight.intensity = 0.85;
+        btnLight.textContent = '☀️ Claro';
+      }
+    }
+
+    const worldRoot = new THREE.Group();
+    scene.add(worldRoot);
+
+    const studioGroup = new THREE.Group();
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(30, 64),
+      new THREE.MeshStandardMaterial({ color: 0x2e3452, roughness: 0.86, metalness: 0.12 })
+    );
+    studioFloor.rotation.x = -Math.PI * 0.5;
+    studioFloor.receiveShadow = true;
+    studioGroup.add(studioFloor);
+
+    const studioGrid = new THREE.GridHelper(32, 32, 0x38bdf8, 0x3e466a);
+    studioGrid.position.y = 0.008;
+    studioGrid.material.opacity = 0.24;
+    studioGrid.material.transparent = true;
+    studioGroup.add(studioGrid);
+    worldRoot.add(studioGroup);
+
+    const arShadowFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.ShadowMaterial({ opacity: 0.38 })
+    );
+    arShadowFloor.rotation.x = -Math.PI * 0.5;
+    arShadowFloor.receiveShadow = true;
+    arShadowFloor.visible = false;
+    worldRoot.add(arShadowFloor);
+
+    // =========================================================================
+    // 4. GEOMETRIA FACETADA, TEXTURAS & TELAS DO COCKPIT
+    // =========================================================================
+    function createCleanMesh(geo, mat, cast = true, receive = true) {
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = cast; m.receiveShadow = receive;
+      return m;
+    }
+
+    function addPart(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) {
+      const m = createCleanMesh(geo, mat, cast, true);
+      m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+      parent.add(m);
+      return m;
+    }
+
+    function makeBeveledPlate(pts, depth, bevel = 0.05) {
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
+      geo.center();
+      return geo;
+    }
+
+    function flatMat(color, opts = {}) {
+      return new THREE.MeshStandardMaterial({
+        color,
+        roughness: opts.roughness !== undefined ? opts.roughness : 0.64,
+        metalness: opts.metalness !== undefined ? opts.metalness : 0.12,
+        emissive: opts.emissive !== undefined ? opts.emissive : 0x000000,
+        emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0,
+        flatShading: true,
+        side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function createShermanArmorTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5e733d'; ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 3600; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,240,0.035)' : 'rgba(18,24,12,0.055)';
+        ctx.fillRect((i * 73) % 512, (i * 139) % 512, 3, 3);
+      }
+      ctx.strokeStyle = 'rgba(24, 30, 18, 0.42)'; ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, 496, 496);
+      ctx.beginPath(); ctx.moveTo(8, 256); ctx.lineTo(504, 256); ctx.moveTo(256, 8); ctx.lineTo(256, 504); ctx.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createAlliedStarTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#eceee4'; ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 105 : 42, a = (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+        else ctx.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+      }
+      ctx.closePath(); ctx.fill();
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createStencilTexture(text, fg = '#f0efe6', fontSize = 54) {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = fg; ctx.font = `900 ${fontSize}px "Segoe UI", monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 160, 50);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createNovaChestTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#df8542'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#c84b3e'; ctx.fillRect(68, 56, 120, 178);
+      ctx.fillStyle = '#4e5d56';
+      ctx.beginPath(); ctx.moveTo(42, 0); ctx.lineTo(214, 0); ctx.lineTo(128, 76); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#efe9dc'; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(42, 6); ctx.lineTo(128, 80); ctx.lineTo(214, 6); ctx.stroke();
+      ctx.fillStyle = '#332f38'; ctx.fillRect(0, 168, 256, 14);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createCyberJacketTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b3e4c'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#5c2632'; ctx.lineWidth = 5;
+      ctx.strokeRect(18, 22, 220, 212);
+      ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.stroke();
+      ctx.fillStyle = '#3c4257';
+      ctx.fillRect(54, 0, 22, 256); ctx.fillRect(180, 0, 22, 256);
+      ctx.fillRect(0, 74, 256, 16); ctx.fillRect(0, 196, 256, 24);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const cockpitScreens = [];
+    function createCockpitScreenTexture(mode) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+      const ctx = c.getContext('2d');
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      cockpitScreens.push({ ctx, tex, mode });
+      return tex;
+    }
+
+    function updateCockpitScreens(time, crewCount) {
+      for (const s of cockpitScreens) {
+        const { ctx, tex, mode } = s;
+        ctx.fillStyle = '#06202e'; ctx.fillRect(0, 0, 256, 160);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 152);
+        if (mode === 'main') {
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(128, 80, 44, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(58, 80); ctx.lineTo(198, 80); ctx.moveTo(128, 24); ctx.lineTo(128, 136); ctx.stroke();
+          ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 14px monospace'; ctx.fillText('M4 FIREFLY // TEMPEST', 16, 22);
+          ctx.fillStyle = crewCount > 0 ? '#4ade80' : '#fbbf24';
+          ctx.fillText(crewCount > 0 ? `CREW ONLINE: ${crewCount}/3` : 'STANDBY // EXPLORING', 16, 146);
+        } else if (mode === 'radar') {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(128, 84, 52, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(128, 84, 26, 0, Math.PI * 2); ctx.stroke();
+          const a = time * 2.4;
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.beginPath(); ctx.moveTo(128, 84); ctx.lineTo(128 + Math.cos(a) * 52, 84 + Math.sin(a) * 52); ctx.stroke();
+          ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 12px monospace'; ctx.fillText('TAC-RADAR 360', 14, 20);
+        } else {
+          ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 12px monospace'; ctx.fillText('HYDRAULICS // CORE', 14, 22);
+          for (let b = 0; b < 5; b++) {
+            const val = 0.45 + Math.sin(time * 2.5 + b * 1.1) * 0.35;
+            ctx.fillStyle = '#0c4a6e'; ctx.fillRect(16, 36 + b * 22, 220, 12);
+            ctx.fillStyle = b === 0 ? '#38bdf8' : '#22d3ee'; ctx.fillRect(16, 36 + b * 22, 220 * val, 12);
+          }
+        }
+        tex.needsUpdate = true;
+      }
+    }
+
+    const MAT = {
+      olive: new THREE.MeshStandardMaterial({ map: createShermanArmorTexture(), roughness: 0.62, metalness: 0.22, flatShading: true }),
+      oliveDark: flatMat(0x45562c, { roughness: 0.68, metalness: 0.20 }),
+      chevronGold: flatMat(0xc29332, { roughness: 0.48, metalness: 0.28 }),
+      steel: flatMat(0x9aa4b0, { roughness: 0.30, metalness: 0.82 }),
+      chrome: flatMat(0xd4dde8, { roughness: 0.16, metalness: 0.92 }),
+      gunmetal: flatMat(0x353b42, { roughness: 0.48, metalness: 0.68 }),
+      darkFrame: flatMat(0x202429, { roughness: 0.56, metalness: 0.58 }),
+      canvasBag: flatMat(0x8b7352, { roughness: 0.86, metalness: 0.04 }),
+      redMark: flatMat(0xb9382c, { roughness: 0.62 }),
+      whiteStripe: flatMat(0xebeae0, { roughness: 0.65 }),
+      headlightOn: flatMat(0xfef9c3, { emissive: 0xfef08a, emissiveIntensity: 2.0, roughness: 0.2 }),
+      starDecal: new THREE.MeshBasicMaterial({ map: createAlliedStarTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      tempestDecal: new THREE.MeshBasicMaterial({ map: createStencilTexture('TEMPEST', '#f1f0e6', 58), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      codeT1495: new THREE.MeshBasicMaterial({ map: createStencilTexture('T1495', '#e8e6d8', 54), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      codeC10: new THREE.MeshBasicMaterial({ map: createStencilTexture('C-10', '#23281c', 56), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      muzzleFlash: flatMat(0xfef08a, { emissive: 0xf97316, emissiveIntensity: 2.8 }),
+      cockpitWall: flatMat(0x232a30, { roughness: 0.72, metalness: 0.38, doubleSide: true }),
+      cockpitSeat: flatMat(0x3d4736, { roughness: 0.80, metalness: 0.12 }),
+      hazardStripe: flatMat(0xeab308, { roughness: 0.55, metalness: 0.18 }),
+      rearGlass: new THREE.MeshStandardMaterial({
+        color: 0x93c5fd, roughness: 0.10, metalness: 0.25, transparent: true, opacity: 0.26, side: THREE.DoubleSide
+      }),
+      phoneScreen: flatMat(0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 1.8, roughness: 0.15 }),
+      cigPaper: flatMat(0xf1efe9, { roughness: 0.85 }),
+      cigEmber: flatMat(0xff5a1f, { emissive: 0xf97316, emissiveIntensity: 2.8 }),
+      skinLight: flatMat(0xf0c29e, { roughness: 0.56 }),
+      skinWarm: flatMat(0xb67a5c, { roughness: 0.56 }),
+      skinPale: flatMat(0xe5c3a3, { roughness: 0.56 }),
+      sparkHair: flatMat(0xe6727a, { roughness: 0.68 }),
+      sparkGreen: flatMat(0x748f5a, { roughness: 0.74 }),
+      sparkGreenLight: flatMat(0x88a46c, { roughness: 0.72 }),
+      sparkStrap: flatMat(0x4b515c, { roughness: 0.70 }),
+      sparkBelt: flatMat(0x7c5842, { roughness: 0.72 }),
+      sparkGlove: flatMat(0x9a5d42, { roughness: 0.70 }),
+      sparkPants: flatMat(0x4b4e5a, { roughness: 0.78 }),
+      sparkBoot: flatMat(0x3a3d47, { roughness: 0.72 }),
+      novaChest: new THREE.MeshStandardMaterial({ map: createNovaChestTexture(), roughness: 0.62, metalness: 0.10, flatShading: true }),
+      novaHair: flatMat(0x36343a, { roughness: 0.74 }),
+      novaJacket: flatMat(0x523e3a, { roughness: 0.72 }),
+      novaTrim: flatMat(0x9e8465, { roughness: 0.70 }),
+      novaShorts: flatMat(0x383c48, { roughness: 0.74 }),
+      novaThighWhite: flatMat(0xdcdad2, { roughness: 0.66 }),
+      novaBootArmor: flatMat(0x6c7585, { roughness: 0.44, metalness: 0.34 }),
+      novaLip: flatMat(0xb04145, { roughness: 0.50 }),
+      cyberHelmet: flatMat(0xdce5dc, { roughness: 0.40, metalness: 0.14 }),
+      cyberVisor: flatMat(0x34d399, { emissive: 0x22c55e, emissiveIntensity: 1.55, roughness: 0.15, metalness: 0.25 }),
+      cyberJacket: new THREE.MeshStandardMaterial({ map: createCyberJacketTexture(), roughness: 0.72, metalness: 0.08, flatShading: true }),
+      cyberWine: flatMat(0x8b3e4c, { roughness: 0.72 }),
+      cyberHarness: flatMat(0x3c4257, { roughness: 0.68 }),
+      cyberBionic: flatMat(0xa5b1c2, { roughness: 0.28, metalness: 0.74 }),
+      cyberBionicJoint: flatMat(0x424a58, { roughness: 0.42, metalness: 0.62 }),
+      cyberPants: flatMat(0x504d56, { roughness: 0.78 }),
+      cyberKnee: flatMat(0x5c6678, { roughness: 0.58, metalness: 0.22 }),
+      cyberShin: flatMat(0xb3ab9e, { roughness: 0.70 }),
+      goggleLens: flatMat(0x283546, { roughness: 0.14, metalness: 0.72 }),
+      hairDark: flatMat(0x242024, { roughness: 0.74 }),
+      energyCyan: flatMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 2.2 }),
+      energyOrange: flatMat(0xfb923c, { emissive: 0xf97316, emissiveIntensity: 2.2 }),
+      energyGreen: flatMat(0x4ade80, { emissive: 0x22c55e, emissiveIntensity: 2.2 })
+    };
+
+    function addChevronV(parent, y, z, scale = 1.0, flipY = false) {
+      const s = flipY ? -1 : 1;
+      [-1, 1].forEach(side => {
+        addPart(parent, new THREE.BoxGeometry(0.32 * scale, 0.11 * scale, 0.08 * scale), MAT.chevronGold,
+          side * 0.12 * scale, y, z, 0, 0, -side * s * 0.42);
+      });
+    }
+
+    // =========================================================================
+    // 5. TANKHEAD M4 SHERMAN FIREFLY ("TEMPEST") — CABINE ENTRÁVEL (SEM CAIXAS!)
+    // =========================================================================
+    function buildTankheadSherman() {
+      const root = new THREE.Group();
+      root.position.set(0, 0, -1.25);
+      worldRoot.add(root);
+
+      const selRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.75, 1.98, 36).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xc5d86d, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+      );
+      selRing.position.y = 0.02;
+      selRing.visible = false;
+      root.add(selRing);
+
+      const rig = {
+        root, selRing,
+        pelvis: new THREE.Group(),
+        torso: new THREE.Group(),
+        clamshellHatch: new THREE.Group(),
+        rampPivot: new THREE.Group(),
+        cockpitLight: null,
+        joyLeft: new THREE.Group(),
+        joyRight: new THREE.Group(),
+        crewSockets: { pilot: new THREE.Group(), mechanic: new THREE.Group(), armorer: new THREE.Group() },
+        turretYaw: new THREE.Group(),
+        gunPitch: new THREE.Group(),
+        barrelRecoil: new THREE.Group(),
+        cannonMuzzle: new THREE.Object3D(),
+        hatchPivot: new THREE.Group(),
+        mgPivot: new THREE.Group(),
+        mgMuzzle: new THREE.Object3D(),
+        arms: { left: {}, right: {} },
+        legs: { left: {}, right: {} },
+        speed: 0, walkPhase: 0, lastStepSign: 1,
+        turretAngle: 0.20, cannonRecoilAmt: 0,
+        mgCooldown: 0, mgBurstLeft: 0, punchTimer: 0,
+        cabinOpen: false, cabinAnim: 0, kneelAnim: 0,
+        hatchOpen: true, hatchAnim: 1,
+        autoCloseTimer: 0
+      };
+
+      // PÉLVIS BLINDADA & TAMBORES MECÂNICOS DO QUADRIL
+      rig.pelvis.position.set(0, 2.95, 0);
+      root.add(rig.pelvis);
+      addPart(rig.pelvis, new THREE.BoxGeometry(1.42, 0.62, 1.38), MAT.darkFrame, 0, 0, 0);
+      addPart(rig.pelvis, makeBeveledPlate([[-0.62,-0.34],[0.62,-0.34],[0.50,0.36],[-0.50,0.36]], 0.32, 0.05), MAT.olive, 0, -0.02, 0.62, 0.18, 0, 0);
+      addPart(rig.pelvis, new THREE.BoxGeometry(0.46, 0.44, 0.28), MAT.oliveDark, 0, -0.18, 0.72);
+      [-1, 1].forEach(s => {
+        addPart(rig.pelvis, new THREE.CylinderGeometry(0.46, 0.46, 0.44, 12), MAT.steel, s * 0.96, 0, 0, 0, 0, Math.PI * 0.5);
+        addPart(rig.pelvis, new THREE.CylinderGeometry(0.32, 0.32, 0.54, 10), MAT.gunmetal, s * 0.96, 0, 0, 0, 0, Math.PI * 0.5);
+      });
+
+      // TORSO OCO COM INTERIOR DE COCKPIT + JANELA BLINDADA NAS COSTAS (REF 1259.jpg)
+      rig.torso.position.set(0, 0.46, 0.06);
+      rig.pelvis.add(rig.torso);
+
+      addPart(rig.torso, new THREE.BoxGeometry(1.88, 0.16, 1.92), MAT.cockpitWall, 0, 0.10, 0.04);
+      addPart(rig.torso, new THREE.BoxGeometry(1.88, 0.14, 1.70), MAT.olive, 0, 1.84, -0.06);
+
+      // Parede traseira redesenhada com JANELA PANORÂMICA TRANSPARENTE para ver dentro do cockpit!
+      addPart(rig.torso, new THREE.BoxGeometry(1.88, 0.46, 0.16), MAT.olive, 0, 0.34, -0.88);   // Base traseira
+      addPart(rig.torso, new THREE.BoxGeometry(1.88, 0.26, 0.16), MAT.olive, 0, 1.72, -0.88);   // Verga superior
+      [-0.78, 0.78].forEach(bx => {
+        addPart(rig.torso, new THREE.BoxGeometry(0.32, 1.06, 0.16), MAT.olive, bx, 1.08, -0.88); // Colunas laterais da janela
+      });
+      // Vidro blindado transparente nas costas + grade protetora fina
+      const rearWinGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.02), MAT.rearGlass);
+      rearWinGlass.position.set(0, 1.08, -0.88);
+      rig.torso.add(rearWinGlass);
+      [-0.38, 0.38].forEach(gx => {
+        addPart(rig.torso, new THREE.CylinderGeometry(0.022, 0.022, 1.04, 6), MAT.darkFrame, gx, 1.08, -0.94);
+      });
+      addPart(rig.torso, new THREE.BoxGeometry(1.28, 0.04, 0.05), MAT.darkFrame, 0, 0.60, -0.95);
+      addPart(rig.torso, new THREE.BoxGeometry(1.28, 0.04, 0.05), MAT.darkFrame, 0, 1.56, -0.95);
+
+      [-0.90, 0.90].forEach(sx => {
+        addPart(rig.torso, new THREE.BoxGeometry(0.16, 1.72, 1.92), MAT.olive, sx, 0.96, 0.04);
+        addPart(rig.torso, new THREE.BoxGeometry(0.05, 1.56, 1.74), MAT.cockpitWall, sx * 0.91, 0.96, 0.02);
+      });
+
+      const t1495 = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22), MAT.codeT1495);
+      t1495.position.set(-0.99, 0.58, 0.52); t1495.rotation.y = -Math.PI * 0.5;
+      rig.torso.add(t1495);
+
+      const seatPilot = new THREE.Group(); seatPilot.position.set(0.28, 0.22, 0.16); rig.torso.add(seatPilot);
+      addPart(seatPilot, new THREE.BoxGeometry(0.56, 0.14, 0.54), MAT.cockpitSeat, 0, 0.22, 0);
+      addPart(seatPilot, new THREE.BoxGeometry(0.54, 0.84, 0.12), MAT.cockpitSeat, 0, 0.64, -0.24, -0.10, 0, 0);
+      addPart(seatPilot, new THREE.BoxGeometry(0.32, 0.22, 0.14), MAT.darkFrame, 0, 1.12, -0.28);
+
+      rig.joyLeft.position.set(0.30, 0.42, 0.24);
+      addPart(rig.joyLeft, new THREE.CylinderGeometry(0.025, 0.035, 0.24, 6), MAT.darkFrame, 0, 0.12, 0);
+      addPart(rig.joyLeft, new THREE.BoxGeometry(0.05, 0.06, 0.06), MAT.redMark, 0, 0.24, 0.01);
+      seatPilot.add(rig.joyLeft);
+
+      rig.joyRight.position.set(-0.30, 0.42, 0.24);
+      addPart(rig.joyRight, new THREE.CylinderGeometry(0.025, 0.035, 0.24, 6), MAT.darkFrame, 0, 0.12, 0);
+      addPart(rig.joyRight, new THREE.BoxGeometry(0.05, 0.06, 0.06), MAT.hazardStripe, 0, 0.24, 0.01);
+      seatPilot.add(rig.joyRight);
+
+      rig.crewSockets.pilot.position.set(0.28, 0.06, 0.16);
+      rig.torso.add(rig.crewSockets.pilot);
+
+      const seatMech = new THREE.Group(); seatMech.position.set(-0.42, 0.22, -0.22); seatMech.rotation.y = 0.28; rig.torso.add(seatMech);
+      addPart(seatMech, new THREE.BoxGeometry(0.50, 0.14, 0.48), MAT.cockpitSeat, 0, 0.22, 0);
+      addPart(seatMech, new THREE.BoxGeometry(0.48, 0.78, 0.11), MAT.cockpitSeat, 0, 0.60, -0.22, -0.10, 0, 0);
+      rig.crewSockets.mechanic.position.set(-0.42, 0.06, -0.22);
+      rig.crewSockets.mechanic.rotation.y = 0.28;
+      rig.torso.add(rig.crewSockets.mechanic);
+
+      const mkScreenMat = (tex) => new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x7dd3fc, emissiveIntensity: 1.15, roughness: 0.2 });
+      const scRight = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.48), mkScreenMat(createCockpitScreenTexture('radar')));
+      scRight.position.set(0.79, 1.06, 0.34); scRight.rotation.y = -Math.PI * 0.5; rig.torso.add(scRight);
+      const scLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.48), mkScreenMat(createCockpitScreenTexture('hydro')));
+      scLeft.position.set(-0.79, 1.06, 0.22); scLeft.rotation.y = Math.PI * 0.5; rig.torso.add(scLeft);
+      addPart(rig.torso, new THREE.BoxGeometry(1.42, 0.10, 0.28), MAT.darkFrame, 0, 0.44, 0.76);
+
+      rig.cockpitLight = new THREE.PointLight(0x38bdf8, 1.4, 3.2, 1.6);
+      rig.cockpitLight.position.set(0, 1.35, 0.18);
+      rig.torso.add(rig.cockpitLight);
+
+      // Comporta Clamshell Frontal
+      rig.clamshellHatch.position.set(0, 1.78, 0.84);
+      rig.torso.add(rig.clamshellHatch);
+      addPart(rig.clamshellHatch, makeBeveledPlate([[-0.84,-0.78],[0.84,-0.78],[0.76,0.68],[-0.76,0.68]], 0.18, 0.05), MAT.olive, 0, -0.78, 0.24, -0.18, 0, 0);
+      const scMain = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.56), mkScreenMat(createCockpitScreenTexture('main')));
+      scMain.position.set(0, -0.64, 0.11); scMain.rotation.set(0.18, Math.PI, 0); rig.clamshellHatch.add(scMain);
+
+      const starMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.56), MAT.starDecal);
+      starMesh.position.set(0.18, -0.68, 0.42); starMesh.rotation.x = -0.18; rig.clamshellHatch.add(starMesh);
+
+      const chestChev = new THREE.Group(); chestChev.position.set(-0.22, -0.98, 0.46); chestChev.rotation.x = -0.18; rig.clamshellHatch.add(chestChev);
+      addChevronV(chestChev, 0.14, 0, 1.15, true); addChevronV(chestChev, -0.08, 0, 1.15, true);
+
+      [-0.48, 0.48].forEach(cx => {
+        const hood = new THREE.Group(); hood.position.set(cx, -0.22, 0.14); rig.clamshellHatch.add(hood);
+        addPart(hood, new THREE.CylinderGeometry(0.28, 0.34, 0.24, 10), MAT.oliveDark, 0, 0.04, 0);
+        addPart(hood, new THREE.CylinderGeometry(0.24, 0.24, 0.08, 10), MAT.olive, 0, 0.18, 0);
+        addPart(hood, new THREE.BoxGeometry(0.22, 0.20, 0.22), MAT.gunmetal, 0, -0.18, 0.22);
+        addPart(hood, new THREE.CylinderGeometry(0.075, 0.075, 0.06, 10), MAT.headlightOn, 0, -0.18, 0.33, Math.PI * 0.5, 0, 0, false);
+      });
+
+      // Rampa Retrátil
+      rig.rampPivot.position.set(0, 0.12, 0.96);
+      rig.torso.add(rig.rampPivot);
+      addPart(rig.rampPivot, new THREE.BoxGeometry(1.18, 0.08, 2.35), MAT.gunmetal, 0, -0.04, 1.15);
+      [-0.56, 0.56].forEach(rx => addPart(rig.rampPivot, new THREE.BoxGeometry(0.08, 0.14, 2.35), MAT.hazardStripe, rx, 0.02, 1.15));
+      for (let st = 0; st < 6; st++) addPart(rig.rampPivot, new THREE.BoxGeometry(1.02, 0.05, 0.12), MAT.steel, 0, 0.02, 0.30 + st * 0.36);
+      rig.rampPivot.visible = false;
+
+      [-1, 1].forEach(s => {
+        addPart(rig.torso, new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12), MAT.steel, s * 1.04, 1.32, -0.05, 0, 0, Math.PI * 0.5);
+        addPart(rig.torso, new THREE.CylinderGeometry(0.08, 0.08, 0.72, 8), MAT.chrome, s * 0.98, 0.85, -0.22, 0.35, 0, 0);
+      });
+      // Motor diesel compacto reposicionado abaixo da janela traseira (deixa o vidro 100% livre para ver dentro!)
+      addPart(rig.torso, new THREE.BoxGeometry(1.50, 0.54, 0.52), MAT.oliveDark, 0, 0.28, -1.16);
+      addPart(rig.torso, new THREE.BoxGeometry(1.18, 0.24, 0.14), MAT.gunmetal, 0, 0.30, -1.42);
+      // Escapamento vertical na lateral esquerda sem obstruir a janela
+      addPart(rig.torso, new THREE.CylinderGeometry(0.10, 0.12, 1.45, 8), MAT.olive, -0.96, 1.65, -0.96);
+      addPart(rig.torso, new THREE.BoxGeometry(0.24, 0.38, 0.26), MAT.darkFrame, -1.04, 2.28, -0.96);
+
+      // Anel discreto de entrada na frente do TANKHEAD (aparece quando o jogador se aproxima com um personagem)
+      const entryRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.72, 28).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      entryRing.position.set(0, 0.025, 2.65);
+      entryRing.visible = false;
+      root.add(entryRing);
+      rig.entryRing = entryRing;
+
+      // TORRE M4 SHERMAN FIREFLY (GIRATÓRIA 360° + CANHÃO 17-PDR "TEMPEST")
+      rig.turretYaw.position.set(0, 1.92, 0.02);
+      rig.torso.add(rig.turretYaw);
+      addPart(rig.turretYaw, new THREE.CylinderGeometry(0.76, 0.82, 0.22, 14), MAT.gunmetal, 0, 0.08, 0);
+      const tBody = addPart(rig.turretYaw, new THREE.CylinderGeometry(0.76, 0.88, 0.66, 12), MAT.olive, 0, 0.48, 0.04);
+      tBody.scale.set(1.04, 1.0, 1.18);
+      const tRoof = addPart(rig.turretYaw, new THREE.CylinderGeometry(0.62, 0.76, 0.14, 12), MAT.olive, 0, 0.86, 0.04);
+      tRoof.scale.set(1.04, 1.0, 1.16);
+      addPart(rig.turretYaw, new THREE.BoxGeometry(1.02, 0.56, 0.76), MAT.olive, 0, 0.54, -0.98);
+      addPart(rig.turretYaw, new THREE.CylinderGeometry(0.16, 0.16, 0.82, 8), MAT.canvasBag, 0, 0.94, -1.04, 0, 0, Math.PI * 0.5);
+      addPart(rig.turretYaw, new THREE.BoxGeometry(0.28, 0.34, 0.52), MAT.canvasBag, -0.58, 0.56, -0.95);
+      addPart(rig.turretYaw, new THREE.CylinderGeometry(0.32, 0.36, 0.14, 10), MAT.oliveDark, 0.22, 0.96, -0.08);
+      addPart(rig.turretYaw, new THREE.CylinderGeometry(0.24, 0.24, 0.16, 10), MAT.darkFrame, 0.22, 0.94, -0.08);
+
+      rig.hatchPivot.position.set(0.22, 1.03, -0.38); rig.turretYaw.add(rig.hatchPivot);
+      addPart(rig.hatchPivot, new THREE.CylinderGeometry(0.30, 0.30, 0.07, 10), MAT.olive, 0, 0.03, 0.30);
+      addPart(rig.turretYaw, new THREE.CylinderGeometry(0.014, 0.024, 1.45, 5), MAT.darkFrame, 0.46, 1.56, -1.16, -0.10, 0, 0);
+
+      rig.crewSockets.armorer.position.set(0.22, 0.18, -0.08);
+      rig.turretYaw.add(rig.crewSockets.armorer);
+
+      rig.mgPivot.position.set(0.38, 1.12, 0.32); rig.turretYaw.add(rig.mgPivot);
+      addPart(rig.mgPivot, new THREE.CylinderGeometry(0.035, 0.04, 0.22, 6), MAT.gunmetal, 0, -0.08, 0);
+      addPart(rig.mgPivot, new THREE.BoxGeometry(0.11, 0.13, 0.44), MAT.gunmetal, 0, 0.04, 0.10);
+      addPart(rig.mgPivot, new THREE.CylinderGeometry(0.024, 0.028, 0.72, 7), MAT.darkFrame, 0, 0.05, 0.62, Math.PI * 0.5, 0, 0);
+      addPart(rig.mgPivot, new THREE.BoxGeometry(0.12, 0.14, 0.18), MAT.oliveDark, -0.12, 0.02, 0.10);
+      rig.mgMuzzle.position.set(0, 0.05, 1.02); rig.mgPivot.add(rig.mgMuzzle);
+
+      rig.gunPitch.position.set(0, 0.48, 0.94); rig.turretYaw.add(rig.gunPitch);
+      addPart(rig.gunPitch, new THREE.BoxGeometry(0.92, 0.46, 0.42), MAT.oliveDark, 0, 0, 0.04);
+      addPart(rig.gunPitch, new THREE.CylinderGeometry(0.22, 0.24, 0.32, 10), MAT.olive, 0, 0, 0.24, Math.PI * 0.5, 0, 0);
+
+      rig.gunPitch.add(rig.barrelRecoil);
+      addPart(rig.barrelRecoil, new THREE.CylinderGeometry(0.095, 0.135, 2.85, 12), MAT.olive, 0, 0, 1.68, Math.PI * 0.5, 0, 0);
+      addPart(rig.barrelRecoil, new THREE.CylinderGeometry(0.098, 0.101, 0.12, 12), MAT.whiteStripe, 0, 0, 2.52, Math.PI * 0.5, 0, 0);
+      addPart(rig.barrelRecoil, new THREE.CylinderGeometry(0.097, 0.099, 0.06, 12), MAT.whiteStripe, 0, 0, 2.68, Math.PI * 0.5, 0, 0);
+      [-0.128, 0.128].forEach(sx => {
+        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.20), MAT.tempestDecal);
+        d.position.set(sx, 0.02, 0.88); d.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5; rig.barrelRecoil.add(d);
+      });
+      addPart(rig.barrelRecoil, new THREE.CylinderGeometry(0.155, 0.135, 0.42, 10), MAT.oliveDark, 0, 0, 3.16, Math.PI * 0.5, 0, 0);
+      addPart(rig.barrelRecoil, new THREE.BoxGeometry(0.32, 0.16, 0.18), MAT.darkFrame, 0, 0, 3.16);
+      rig.cannonMuzzle.position.set(0, 0, 3.45); rig.barrelRecoil.add(rig.cannonMuzzle);
+
+      for (const side of ['left', 'right']) {
+        const s = side === 'left' ? -1 : 1;
+        const shoulder = new THREE.Group(); shoulder.position.set(s * 1.32, 1.32, -0.02); rig.torso.add(shoulder);
+        addPart(shoulder, new THREE.CylinderGeometry(0.24, 0.24, 0.44, 10), MAT.steel, -s * 0.16, 0, 0, 0, 0, Math.PI * 0.5);
+        const pauldron = new THREE.Group(); pauldron.position.set(s * 0.24, 0.06, 0); pauldron.rotation.z = -s * 0.18; shoulder.add(pauldron);
+        addPart(pauldron, makeBeveledPlate([[-0.38,-0.52],[0.38,-0.52],[0.30,0.48],[-0.30,0.48]], 0.34, 0.04), MAT.olive, 0, 0, 0, 0, Math.PI * 0.5, 0);
+        if (side === 'left') {
+          const pc = new THREE.Group(); pc.position.set(-0.22, 0.05, 0); pc.rotation.y = -Math.PI * 0.5; pauldron.add(pc);
+          addChevronV(pc, 0.14, 0, 1.15, true); addChevronV(pc, -0.08, 0, 1.15, true);
+          addPart(pauldron, new THREE.TorusGeometry(0.26, 0.032, 6, 12, Math.PI), MAT.steel, -0.14, -0.52, 0, Math.PI, Math.PI * 0.5, 0);
+        }
+        addPart(shoulder, new THREE.CylinderGeometry(0.18, 0.15, 1.25, 8), MAT.darkFrame, s * 0.18, -0.68, 0);
+        addPart(shoulder, new THREE.BoxGeometry(0.32, 0.88, 0.34), MAT.olive, s * 0.22, -0.70, 0.02);
+        addPart(shoulder, new THREE.CylinderGeometry(0.05, 0.05, 0.92, 6), MAT.chrome, s * 0.04, -0.68, 0.18);
+
+        const elbow = new THREE.Group(); elbow.position.set(s * 0.18, -1.34, 0); elbow.rotation.x = -0.34; shoulder.add(elbow);
+        addPart(elbow, new THREE.CylinderGeometry(0.22, 0.22, 0.38, 10), MAT.steel, 0, 0, 0, 0, 0, Math.PI * 0.5);
+        addPart(elbow, new THREE.BoxGeometry(0.36, 1.22, 0.40), MAT.olive, 0, -0.68, 0.02);
+        addPart(elbow, new THREE.BoxGeometry(0.40, 0.10, 0.42), MAT.redMark, 0, -1.06, 0.02);
+
+        const wrist = new THREE.Group(); wrist.position.set(0, -1.36, 0); elbow.add(wrist);
+        addPart(wrist, new THREE.BoxGeometry(0.24, 0.22, 0.28), MAT.gunmetal, 0, -0.10, 0);
+        const fingers = [];
+        for (let f = 0; f < 4; f++) {
+          const fp = new THREE.Group(); fp.position.set(s * 0.04, -0.22, -0.10 + f * 0.068);
+          addPart(fp, new THREE.BoxGeometry(0.06, 0.26, 0.048), MAT.steel, 0, -0.12, 0);
+          wrist.add(fp); fingers.push(fp);
+        }
+        rig.arms[side] = { shoulder, elbow, wrist, fingers };
+      }
+
+      for (const side of ['left', 'right']) {
+        const s = side === 'left' ? -1 : 1;
+        const hip = new THREE.Group(); hip.position.set(s * 1.08, -0.05, 0); rig.pelvis.add(hip);
+        const thigh = new THREE.Group(); thigh.rotation.x = -0.52; hip.add(thigh);
+        addPart(thigh, new THREE.BoxGeometry(0.68, 1.32, 0.78), MAT.olive, 0, -0.62, 0.04);
+        addPart(thigh, new THREE.CylinderGeometry(0.10, 0.10, 1.05, 8), MAT.chrome, 0, -0.62, -0.44);
+        if (side === 'left') {
+          const c10 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.16), MAT.codeC10);
+          c10.position.set(0, -0.48, 0.44); thigh.add(c10);
+        } else {
+          addPart(thigh, new THREE.BoxGeometry(0.18, 0.22, 0.04), MAT.redMark, 0, -0.35, 0.44);
+          addPart(thigh, new THREE.BoxGeometry(0.06, 0.16, 0.05), MAT.whiteStripe, 0, -0.35, 0.45);
+        }
+
+        const knee = new THREE.Group(); knee.position.set(0, -1.28, 0.06); knee.rotation.x = 1.04; thigh.add(knee);
+        addPart(knee, new THREE.CylinderGeometry(0.28, 0.28, 0.78, 12), MAT.steel, 0, 0, 0, 0, 0, Math.PI * 0.5);
+        addPart(knee, makeBeveledPlate([[-0.36,-0.42],[0.36,-0.42],[0.30,0.36],[-0.30,0.36]], 0.22, 0.04), MAT.olive, 0, -0.08, 0.42);
+        addPart(knee, new THREE.BoxGeometry(0.56, 1.48, 0.62), MAT.oliveDark, 0, -0.78, -0.04);
+        addPart(knee, new THREE.CylinderGeometry(0.09, 0.09, 1.18, 8), MAT.chrome, s * 0.22, -0.72, 0.28);
+        addPart(knee, new THREE.BoxGeometry(0.64, 0.82, 0.54), MAT.olive, 0, -1.04, 0.06);
+
+        const ankle = new THREE.Group(); ankle.position.set(0, -1.56, 0.02); ankle.rotation.x = -0.52; knee.add(ankle);
+        addPart(ankle, new THREE.CylinderGeometry(0.22, 0.22, 0.68, 10), MAT.steel, 0, 0.06, 0, 0, 0, Math.PI * 0.5);
+        addPart(ankle, new THREE.BoxGeometry(0.84, 0.22, 1.32), MAT.darkFrame, 0, -0.22, 0.18);
+        addPart(ankle, new THREE.BoxGeometry(0.68, 0.24, 0.64), MAT.steel, 0, -0.08, 0.42, 0.24, 0, 0);
+        addPart(ankle, new THREE.BoxGeometry(0.58, 0.16, 0.52), MAT.gunmetal, 0, -0.20, -0.58, -0.18, 0, 0);
+
+        rig.legs[side] = { hip, thigh, knee, ankle };
+      }
+
+      const hitMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 6.2, 3.2), new THREE.MeshBasicMaterial({ visible: false }));
+      hitMesh.position.y = 3.1;
+      hitMesh.userData.unit = 'MECH';
+      root.add(hitMesh);
+      rig.hitMesh = hitMesh;
+
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      rig.pelvis.position.y -= box.min.y;
+      rig.pelvisBaseY = rig.pelvis.position.y;
+      return rig;
+    }
+
+    const mech = buildTankheadSherman();
+
+    // =========================================================================
+    // 6. TRIO SCI-FI (SPARK MECÂNICA, NOVA PILOTO, CYBER ARMEIRO — 5 DEDOS)
+    // =========================================================================
+    function applyFingerPose(arm, poseName, dt) {
+      const targetCurl = poseName === 'grip' ? 1.15 : poseName === 'trigger' ? 1.0 : 0.22;
+      const indexCurl = poseName === 'trigger' ? 0.48 : targetCurl;
+      const lerpF = Math.min(1, dt * 15);
+      arm.fingers.index.rotation.x = THREE.MathUtils.lerp(arm.fingers.index.rotation.x, indexCurl, lerpF);
+      arm.fingers.middle.rotation.x = THREE.MathUtils.lerp(arm.fingers.middle.rotation.x, targetCurl, lerpF);
+      arm.fingers.ring.rotation.x = THREE.MathUtils.lerp(arm.fingers.ring.rotation.x, targetCurl, lerpF);
+      arm.fingers.pinky.rotation.x = THREE.MathUtils.lerp(arm.fingers.pinky.rotation.x, targetCurl, lerpF);
+      arm.fingers.thumb.rotation.z = THREE.MathUtils.lerp(arm.fingers.thumb.rotation.z, poseName === 'open' ? 0.22 : 0.78, lerpF);
+    }
+
+    function buildSculptedHead(skinMat, opts = {}) {
+      const g = new THREE.Group();
+      const slim = !!opts.slim;
+      const upper = createCleanMesh(new THREE.CylinderGeometry(slim ? 0.068 : 0.073, slim ? 0.072 : 0.077, 0.096, 6), skinMat);
+      upper.position.set(0, 0.105, 0); upper.rotation.y = Math.PI / 6; upper.scale.set(1.0, 1.0, 1.08); g.add(upper);
+      const jaw = createCleanMesh(new THREE.CylinderGeometry(slim ? 0.070 : 0.074, slim ? 0.042 : 0.048, 0.068, 6), skinMat);
+      jaw.position.set(0, 0.032, 0.006); jaw.rotation.y = Math.PI / 6; jaw.scale.set(0.96, 1.0, 1.04); g.add(jaw);
+      addPart(g, new THREE.BoxGeometry(0.114, 0.020, 0.034), skinMat, 0, 0.108, 0.062);
+      if (!opts.hideEyes) {
+        [-0.030, 0.030].forEach(bx => addPart(g, new THREE.BoxGeometry(0.036, 0.012, 0.016), MAT.hairDark, bx, 0.110, 0.075, 0, 0, bx > 0 ? -0.10 : 0.10));
+      }
+      if (opts.lips) addPart(g, new THREE.BoxGeometry(0.034, 0.011, 0.012), MAT.novaLip, 0, 0.036, 0.068);
+      addPart(g, new THREE.ConeGeometry(0.014, 0.036, 4), skinMat, 0, 0.074, 0.078, 0.28, 0, 0);
+      [-0.072, 0.072].forEach(ex => addPart(g, new THREE.BoxGeometry(0.018, 0.036, 0.024), skinMat, ex, 0.082, -0.004));
+      return g;
+    }
+
+    function buildSciFiGear(kind) {
+      const g = new THREE.Group();
+      const tip = new THREE.Object3D();
+      if (kind === 'wrench') {
+        addPart(g, new THREE.CylinderGeometry(0.013, 0.015, 0.18, 6), MAT.darkFrame, 0, 0, 0);
+        addPart(g, new THREE.BoxGeometry(0.056, 0.044, 0.024), MAT.steel, 0, 0.105, 0);
+        addPart(g, new THREE.BoxGeometry(0.022, 0.034, 0.028), MAT.energyCyan, 0, 0.105, 0, 0, 0, 0, false);
+        tip.position.set(0, 0.14, 0);
+      } else if (kind === 'blaster') {
+        addPart(g, new THREE.BoxGeometry(0.032, 0.052, 0.18), MAT.darkFrame, 0, 0, 0);
+        addPart(g, new THREE.BoxGeometry(0.036, 0.014, 0.14), MAT.energyOrange, 0, 0.008, 0.01, 0, 0, 0, false);
+        addPart(g, new THREE.BoxGeometry(0.026, 0.078, 0.034), MAT.novaJacket, 0, -0.048, -0.045, 0.24, 0, 0);
+        tip.position.set(0, 0.006, 0.10);
+      } else {
+        addPart(g, new THREE.CylinderGeometry(0.030, 0.034, 0.036, 8), MAT.cyberBionicJoint, 0, 0, 0);
+        addPart(g, new THREE.CylinderGeometry(0.022, 0.022, 0.014, 8), MAT.energyGreen, 0, 0.022, 0, 0, 0, 0, false);
+        tip.position.set(0, 0.05, 0);
+      }
+      g.add(tip);
+      return { mesh: g, tip };
+    }
+
+    const characters = [];
+
+    function createSpaceCharacter(cfg) {
+      const root = new THREE.Group();
+      root.scale.setScalar(HUMAN_SCALE);
+      root.position.set(cfg.spawnX, 0, cfg.spawnZ);
+      root.rotation.y = cfg.spawnYaw;
+      worldRoot.add(root);
+
+      const selRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.155, 0.195, 28).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+      );
+      selRing.position.y = 0.012; selRing.visible = false; root.add(selRing);
+
+      const isNova = cfg.id === 'NOVA', isSpark = cfg.id === 'SPARK', isCyber = cfg.id === 'CYBER';
+      const hipY = isNova ? 0.51 : 0.49;
+
+      const pelvis = new THREE.Group(); pelvis.position.y = hipY; root.add(pelvis);
+      const pelvisMat = isSpark ? MAT.sparkPants : isNova ? MAT.novaShorts : MAT.cyberPants;
+      const pm = createCleanMesh(new THREE.CylinderGeometry(isNova ? 0.098 : 0.108, isNova ? 0.094 : 0.106, 0.115, 7), pelvisMat);
+      pm.scale.set(1.06, 1, 0.78); pelvis.add(pm);
+
+      const belt = createCleanMesh(new THREE.CylinderGeometry(isNova ? 0.104 : 0.116, isNova ? 0.104 : 0.116, 0.036, 8), isSpark ? MAT.sparkBelt : isNova ? MAT.novaShorts : MAT.cyberHarness);
+      belt.position.y = 0.042; belt.scale.set(1.08, 1, 0.80); pelvis.add(belt);
+      addPart(pelvis, new THREE.BoxGeometry(0.048, 0.040, 0.026), MAT.steel, 0, 0.042, 0.092);
+
+      if (isNova) {
+        addPart(pelvis, new THREE.BoxGeometry(0.22, 0.15, 0.036), MAT.novaJacket, 0, -0.02, -0.088);
+        [-0.105, 0.105].forEach(sx => addPart(pelvis, new THREE.BoxGeometry(0.026, 0.15, 0.13), MAT.novaJacket, sx, -0.015, -0.01, 0, 0, sx > 0 ? 0.18 : -0.18));
+      }
+
+      const lowerSpine = new THREE.Group(); lowerSpine.position.y = 0.055; pelvis.add(lowerSpine);
+      const midSpine = new THREE.Group(); midSpine.position.y = 0.092; lowerSpine.add(midSpine);
+      const upperChest = new THREE.Group(); upperChest.position.y = 0.092; midSpine.add(upperChest);
+
+      if (isSpark) {
+        const torso = createCleanMesh(new THREE.CylinderGeometry(0.122, 0.100, 0.28, 7), MAT.sparkGreen);
+        torso.position.y = 0.140; torso.scale.set(1.12, 1, 0.78); lowerSpine.add(torso);
+        [-0.058, 0.058].forEach(sx => {
+          addPart(upperChest, new THREE.BoxGeometry(0.028, 0.26, 0.024), MAT.sparkStrap, sx, 0.018, 0.090);
+          addPart(upperChest, new THREE.BoxGeometry(0.032, 0.026, 0.18), MAT.sparkStrap, sx, 0.140, 0);
+        });
+        addPart(upperChest, new THREE.CylinderGeometry(0.068, 0.084, 0.036, 7), MAT.sparkGreenLight, 0, 0.132, 0);
+        addPart(upperChest, new THREE.BoxGeometry(0.17, 0.19, 0.075), MAT.sparkStrap, 0, 0.02, -0.115);
+      } else if (isNova) {
+        const torso = createCleanMesh(new THREE.CylinderGeometry(0.114, 0.086, 0.28, 7), MAT.novaChest);
+        torso.position.y = 0.140; torso.scale.set(1.12, 1, 0.76); lowerSpine.add(torso);
+        [-0.102, 0.102].forEach(jx => {
+          addPart(upperChest, new THREE.BoxGeometry(0.052, 0.25, 0.16), MAT.novaJacket, jx, 0.022, -0.005);
+          addPart(upperChest, new THREE.BoxGeometry(0.062, 0.055, 0.18), MAT.novaTrim, jx * 0.96, 0.135, 0);
+        });
+        addPart(upperChest, new THREE.BoxGeometry(0.22, 0.25, 0.048), MAT.novaJacket, 0, 0.022, -0.075);
+        addPart(upperChest, new THREE.BoxGeometry(0.215, 0.022, 0.022), MAT.novaShorts, 0, -0.042, 0.086);
+      } else {
+        const torso = createCleanMesh(new THREE.CylinderGeometry(0.130, 0.106, 0.29, 7), MAT.cyberJacket);
+        torso.position.y = 0.145; torso.scale.set(1.15, 1, 0.80); lowerSpine.add(torso);
+        addPart(upperChest, new THREE.CylinderGeometry(0.072, 0.090, 0.044, 7), MAT.cyberWine, 0, 0.134, 0);
+        [-0.080, 0.080].forEach(sx => {
+          addPart(upperChest, new THREE.BoxGeometry(0.040, 0.032, 0.20), MAT.cyberHarness, sx, 0.142, 0);
+          addPart(upperChest, new THREE.BoxGeometry(0.072, 0.076, 0.028), MAT.cyberWine, sx * 0.88, 0.015, 0.096);
+          addPart(upperChest, new THREE.BoxGeometry(0.076, 0.018, 0.032), MAT.cyberHarness, sx * 0.88, 0.048, 0.099);
+        });
+        addPart(upperChest, new THREE.BoxGeometry(0.19, 0.22, 0.085), MAT.cyberHarness, 0, 0.025, -0.132);
+        addPart(upperChest, new THREE.CylinderGeometry(0.004, 0.006, 0.28, 5), MAT.darkFrame, 0.078, 0.24, -0.125);
+      }
+
+      const neck = new THREE.Group(); neck.position.y = 0.142; upperChest.add(neck);
+      const skinMat = isSpark ? MAT.skinLight : isNova ? MAT.skinWarm : MAT.skinPale;
+      addPart(neck, new THREE.CylinderGeometry(0.040, 0.048, 0.058, 7), isNova ? MAT.cyberHarness : skinMat, 0, 0.026, 0);
+
+      const head = new THREE.Group(); head.position.y = 0.050; neck.add(head);
+      head.add(buildSculptedHead(skinMat, { slim: isSpark || isNova, lips: isNova, hideEyes: isCyber }));
+
+      let cyberVisorMesh = null;
+      if (isSpark) {
+        const ht = addPart(head, new THREE.DodecahedronGeometry(0.095, 0), MAT.sparkHair, 0, 0.136, -0.012);
+        ht.scale.set(1.08, 0.82, 1.12);
+        addPart(head, new THREE.BoxGeometry(0.135, 0.036, 0.046), MAT.sparkHair, 0, 0.134, 0.064, 0, 0, -0.12);
+        [-0.078, 0.078].forEach(sx => addPart(head, new THREE.BoxGeometry(0.034, 0.135, 0.068), MAT.sparkHair, sx, 0.072, 0.008, 0, 0, sx > 0 ? -0.10 : 0.10));
+        addPart(head, new THREE.BoxGeometry(0.155, 0.13, 0.062), MAT.sparkHair, 0, 0.075, -0.070);
+        addPart(head, new THREE.CylinderGeometry(0.094, 0.094, 0.022, 10), MAT.sparkStrap, 0, 0.152, -0.006, -0.14, 0, 0);
+        [-0.038, 0.038].forEach(gx => {
+          addPart(head, new THREE.CylinderGeometry(0.028, 0.028, 0.026, 8), MAT.sparkStrap, gx, 0.162, 0.076, Math.PI * 0.5 - 0.18, 0, 0);
+          addPart(head, new THREE.CylinderGeometry(0.021, 0.021, 0.028, 8), MAT.goggleLens, gx, 0.162, 0.078, Math.PI * 0.5 - 0.18, 0, 0);
+        });
+      } else if (isNova) {
+        addPart(head, new THREE.BoxGeometry(0.056, 0.068, 0.175), MAT.novaHair, 0, 0.168, -0.006);
+        [0.055, 0, -0.058].forEach((mz, idx) => addPart(head, new THREE.ConeGeometry(0.032, 0.078 - idx * 0.008, 4), MAT.novaHair, 0, 0.212 - idx * 0.008, mz, -0.22, 0, 0));
+        addPart(head, new THREE.BoxGeometry(0.022, 0.044, 0.026), MAT.darkFrame, -0.076, 0.082, 0.004);
+      } else {
+        const hd = addPart(head, new THREE.SphereGeometry(0.116, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62), MAT.cyberHelmet, 0, 0.106, -0.004);
+        hd.scale.set(1.04, 1.0, 1.10);
+        [-0.108, 0.108].forEach(hx => addPart(head, new THREE.CylinderGeometry(0.044, 0.044, 0.028, 7), MAT.cyberHelmet, hx, 0.086, -0.004, 0, 0, Math.PI * 0.5));
+        addPart(head, new THREE.BoxGeometry(0.145, 0.022, 0.048), MAT.darkFrame, 0, 0.118, 0.086);
+        cyberVisorMesh = addPart(head, new THREE.BoxGeometry(0.148, 0.046, 0.036), MAT.cyberVisor, 0, 0.094, 0.096, 0.12, 0, 0, false);
+        addPart(head, new THREE.BoxGeometry(0.092, 0.012, 0.012), MAT.darkFrame, 0.056, 0.048, 0.082, 0, -0.35, 0);
+      }
+
+      function buildArm(side) {
+        const isCyberBionicArm = isCyber && side === -1;
+        const clavicle = new THREE.Group(); clavicle.position.set(side * (isNova ? 0.062 : 0.070), 0.118, 0); upperChest.add(clavicle);
+        const shoulder = new THREE.Group(); shoulder.position.set(side * (isNova ? 0.078 : 0.086), 0, 0); clavicle.add(shoulder);
+        const upperMat = isSpark ? MAT.sparkGreen : isNova ? MAT.novaJacket : MAT.cyberWine;
+        addPart(shoulder, new THREE.DodecahedronGeometry(isNova ? 0.038 : 0.044, 0), upperMat);
+        addPart(shoulder, new THREE.CylinderGeometry(isNova ? 0.034 : 0.040, isNova ? 0.028 : 0.033, 0.142, 7), isCyberBionicArm ? MAT.cyberBionicJoint : upperMat, 0, -0.071, 0);
+        if (isCyberBionicArm) addPart(shoulder, new THREE.CylinderGeometry(0.045, 0.042, 0.068, 7), MAT.cyberWine, 0, -0.032, 0);
+
+        const elbow = new THREE.Group(); elbow.position.y = -0.142; shoulder.add(elbow);
+        const forearmMat = (isSpark || isNova) ? skinMat : isCyberBionicArm ? MAT.cyberBionic : MAT.cyberWine;
+        addPart(elbow, new THREE.DodecahedronGeometry(isNova ? 0.028 : 0.034, 0), isCyberBionicArm ? MAT.cyberBionicJoint : forearmMat);
+        addPart(elbow, new THREE.CylinderGeometry(isCyberBionicArm ? 0.038 : 0.030, isCyberBionicArm ? 0.028 : 0.024, 0.138, 7), forearmMat, 0, -0.069, 0);
+        if (isCyberBionicArm) addPart(elbow, new THREE.BoxGeometry(0.046, 0.118, 0.048), MAT.cyberBionic, -0.008, -0.068, 0.004);
+
+        const wrist = new THREE.Group(); wrist.position.y = -0.138; elbow.add(wrist);
+        const handMat = isSpark ? MAT.sparkGlove : isNova ? MAT.novaShorts : isCyberBionicArm ? MAT.cyberBionic : MAT.sparkGlove;
+        addPart(wrist, new THREE.BoxGeometry(0.040, 0.034, 0.024), handMat, 0, -0.017, 0);
+
+        const fingers = {};
+        ['index', 'middle', 'ring', 'pinky'].forEach((n, idx) => {
+          const fPivot = new THREE.Group();
+          fPivot.position.set((idx - 1.5) * 0.010, -0.034, 0.004);
+          wrist.add(fPivot);
+          addPart(fPivot, new THREE.BoxGeometry(0.008, 0.024, 0.010), handMat, 0, -0.012, 0);
+          fingers[n] = fPivot;
+        });
+        const thumb = new THREE.Group(); thumb.position.set(-side * 0.022, -0.018, 0.012); wrist.add(thumb);
+        addPart(thumb, new THREE.BoxGeometry(0.010, 0.022, 0.010), handMat, 0, -0.010, 0);
+        fingers.thumb = thumb;
+
+        return { clavicle, shoulder, elbow, wrist, fingers };
+      }
+
+      const leftArm = buildArm(1);
+      const rightArm = buildArm(-1);
+
+      function buildLeg(side) {
+        const hip = new THREE.Group(); hip.position.set(side * (isNova ? 0.058 : 0.066), -0.042, 0); pelvis.add(hip);
+        const thighMat = isSpark ? MAT.sparkPants : isNova ? MAT.novaShorts : MAT.cyberPants;
+        addPart(hip, new THREE.DodecahedronGeometry(isNova ? 0.044 : 0.052, 0), thighMat);
+        addPart(hip, new THREE.CylinderGeometry(isNova ? 0.044 : 0.055, isNova ? 0.034 : 0.044, 0.21, 7), thighMat, 0, -0.105, 0);
+        if (isNova) addPart(hip, new THREE.BoxGeometry(0.056, 0.115, 0.030), MAT.novaThighWhite, 0, -0.130, 0.034);
+        else addPart(hip, new THREE.BoxGeometry(0.034, 0.095, 0.076), thighMat, side * 0.046, -0.105, 0.006);
+
+        const knee = new THREE.Group(); knee.position.y = -0.21; hip.add(knee);
+        if (isNova) addPart(knee, new THREE.BoxGeometry(0.058, 0.062, 0.052), MAT.novaBootArmor, 0, 0, 0.018);
+        else if (isCyber) addPart(knee, new THREE.DodecahedronGeometry(0.044, 0), MAT.cyberKnee, 0, 0, 0.022);
+        const shinMat = isSpark ? MAT.sparkPants : isNova ? MAT.novaBootArmor : MAT.cyberShin;
+        addPart(knee, new THREE.CylinderGeometry(isNova ? 0.038 : 0.046, isNova ? 0.030 : 0.036, 0.20, 7), shinMat, 0, -0.10, 0);
+
+        const ankle = new THREE.Group(); ankle.position.y = -0.20; knee.add(ankle);
+        const bootMat = isNova ? MAT.novaBootArmor : MAT.sparkBoot;
+        addPart(ankle, new THREE.BoxGeometry(isNova ? 0.056 : 0.068, 0.046, 0.122), bootMat, 0, -0.016, 0.024);
+        addPart(ankle, new THREE.BoxGeometry(isNova ? 0.060 : 0.072, 0.018, 0.128), MAT.darkFrame, 0, -0.041, 0.024);
+        return { hip, knee, ankle };
+      }
+
+      const leftLeg = buildLeg(1);
+      const rightLeg = buildLeg(-1);
+
+      const holsterSocket = new THREE.Group();
+      holsterSocket.position.set(-0.088, -0.06, 0.02);
+      holsterSocket.rotation.set(Math.PI * 0.5, 0, 0);
+      rightLeg.hip.add(holsterSocket);
+      const gear = buildSciFiGear(cfg.gearKind);
+      holsterSocket.add(gear.mesh);
+
+      // Props de descanso / Idle social: Celular/Datapad (mão esquerda) & Cigarro com brasa (mão direita)
+      const phoneMesh = new THREE.Group();
+      addPart(phoneMesh, new THREE.BoxGeometry(0.036, 0.062, 0.008), MAT.darkFrame, 0, 0, 0, 0, 0, 0, false);
+      addPart(phoneMesh, new THREE.BoxGeometry(0.030, 0.052, 0.010), MAT.phoneScreen, 0, 0, 0.001, 0, 0, 0, false);
+      phoneMesh.position.set(0.0, -0.042, 0.024);
+      phoneMesh.rotation.set(-0.85, 0, 0);
+      phoneMesh.visible = false;
+      leftArm.wrist.add(phoneMesh);
+
+      const cigMesh = new THREE.Group();
+      addPart(cigMesh, new THREE.CylinderGeometry(0.004, 0.004, 0.055, 5), MAT.cigPaper, 0, 0, 0.025, Math.PI * 0.5, 0, 0, false);
+      const cigTip = new THREE.Object3D();
+      cigTip.position.set(0, 0, 0.054);
+      addPart(cigMesh, new THREE.SphereGeometry(0.0055, 5, 5), MAT.cigEmber, 0, 0, 0.054, 0, 0, 0, false);
+      cigMesh.add(cigTip);
+      cigMesh.position.set(0.005, -0.036, 0.016);
+      cigMesh.visible = false;
+      rightArm.wrist.add(cigMesh);
+
+      const hitMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.08, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      hitMesh.position.y = 0.52;
+      hitMesh.userData.unit = characters.length;
+      root.add(hitMesh);
+
+      const charObj = {
+        index: characters.length,
+        id: cfg.id,
+        name: cfg.id,
+        roleLabel: cfg.roleLabel,
+        aiRole: cfg.aiRole,
+        gearKind: cfg.gearKind,
+        crewSeat: cfg.crewSeat,
+        root, pelvis, lowerSpine, midSpine, upperChest, neck, head,
+        leftArm, rightArm, leftLeg, rightLeg,
+        selRing, hitMesh, holsterSocket, gear, cyberVisorMesh,
+        phoneMesh, cigMesh, cigTip,
+        baseHipY: hipY,
+        spawnPos: new THREE.Vector3(cfg.spawnX, 0, cfg.spawnZ),
+        spawnYaw: cfg.spawnYaw,
+        vel: new THREE.Vector3(),
+        vy: 0, grounded: true, coyoteTimer: 0, jumpBufferTimer: 0, landSquash: 0,
+        walkPhase: Math.random() * Math.PI * 2, lastStepSign: 1,
+        crouching: false, crouchBlend: 0,
+        gearDrawn: false, actionTimer: 0,
+        isFollowing: false,
+        crewState: 'OUTSIDE',
+        climbT: 0, climbStart: new THREE.Vector3(), climbEnd: new THREE.Vector3(),
+        // IA autônoma de descanso social: RELAX | STROLL | TALK | PHONE | SMOKE | STRETCH
+        idleState: 'RELAX',
+        idleTimer: 1.5 + Math.random() * 2.5,
+        idleTarget: new THREE.Vector3(cfg.spawnX, 0, cfg.spawnZ),
+        talkPartner: null,
+        smokeTimer: 1.2
+      };
+
+      characters.push(charObj);
+      return charObj;
+    }
+
+    // Apenas os 3 personagens (Mecânica, Piloto, Armeiro) e o TANKHEAD!
+    createSpaceCharacter({ id: 'SPARK', roleLabel: 'Mecânica', gearKind: 'wrench',  aiRole: 'mechanic', crewSeat: 'mechanic', spawnX: -1.85, spawnZ: 1.75, spawnYaw:  0.18 });
+    createSpaceCharacter({ id: 'NOVA',  roleLabel: 'Piloto',   gearKind: 'blaster', aiRole: 'pilot',    crewSeat: 'pilot',    spawnX:  0.00, spawnZ: 2.35, spawnYaw:  0.00 });
+    createSpaceCharacter({ id: 'CYBER', roleLabel: 'Armeiro',  gearKind: 'scanner', aiRole: 'armorer',  crewSeat: 'armorer',  spawnX:  1.85, spawnZ: 1.75, spawnYaw: -0.18 });
+
+    // =========================================================================
+    // 7. EFEITOS 3D (PROJÉTEIS, FAÍSCAS, SCANNER, FUMAÇA LOW-POLY)
+    // =========================================================================
+    const projectiles = [];
+    const fxPuffs = [];
+    const geoShell = new THREE.CylinderGeometry(0.08, 0.09, 0.62, 7); geoShell.rotateX(Math.PI * 0.5);
+    const geoTracer = new THREE.BoxGeometry(0.05, 0.05, 0.85);
+    const geoPuff = new THREE.DodecahedronGeometry(0.22, 0);
+
+    function spawnPuff(localPos, colorHex, scale = 1.0, vy = 1.1, maxLife = 0.65) {
+      if (fxPuffs.length > 55) return;
+      const m = new THREE.Mesh(geoPuff, new THREE.MeshStandardMaterial({ color: colorHex, flatShading: true, roughness: 0.94 }));
+      m.position.copy(localPos); m.scale.setScalar(scale);
+      worldRoot.add(m);
+      fxPuffs.push({ mesh: m, vx: (Math.random() - 0.5) * 1.6 * scale, vy: vy + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6 * scale, life: 0, maxLife, baseScale: scale });
+    }
+
+    function spawnSciFiFX(c, quiet = false) {
+      c.gear.tip.getWorldPosition(_vA);
+      worldRoot.worldToLocal(_vA);
+      const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(_vUp, c.root.rotation.y).normalize();
+
+      if (c.gearKind === 'blaster') {
+        const bolt = createCleanMesh(new THREE.BoxGeometry(0.04, 0.04, 0.34), MAT.energyOrange, false, false);
+        bolt.position.copy(_vA); bolt.lookAt(_vB.copy(_vA).add(dir));
+        worldRoot.add(bolt);
+        projectiles.push({ mesh: bolt, vel: dir.multiplyScalar(18), type: 'mg', life: 0, maxLife: 0.65 });
+      } else if (c.gearKind === 'scanner') {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.10, 0.17, 18),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        );
+        ring.position.copy(_vA); ring.rotation.y = c.root.rotation.y;
+        worldRoot.add(ring);
+        fxPuffs.push({ mesh: ring, isRing: true, vx: dir.x * 2.4, vy: 0, vz: dir.z * 2.4, life: 0, maxLife: 0.55, baseScale: 1.0 });
+      } else {
+        for (let i = 0; i < 6; i++) spawnPuff(_vA, 0x38bdf8, 0.20, 0.75, 0.34);
+      }
+      if (!quiet) playSciFiActionSound(c.gearKind, false);
+    }
+
+    function fire17PdrCannon() {
+      ensureAudio(); activeMechWeapon = 0; mech.cannonRecoilAmt = 1.0;
+      play17PdrCannonSound();
+      mech.cannonMuzzle.getWorldPosition(_vA); mech.cannonMuzzle.getWorldQuaternion(_qA);
+      worldRoot.worldToLocal(_vA);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(_qA).normalize();
+      for (let i = 0; i < 6; i++) spawnPuff(_vA, i < 3 ? 0xfbbf24 : 0x9ca3af, 0.90, 0.7, 0.55);
+      const shell = new THREE.Mesh(geoShell, MAT.muzzleFlash);
+      shell.position.copy(_vA); shell.lookAt(_vB.copy(_vA).add(dir));
+      worldRoot.add(shell);
+      projectiles.push({ mesh: shell, vel: dir.multiplyScalar(36), type: 'cannon', life: 0, maxLife: 0.95 });
+      showToast('💥 Canhão 17-pdr "TEMPEST" disparado!');
+    }
+
+    function fireBrowning50Burst() {
+      ensureAudio(); activeMechWeapon = 1; mech.mgBurstLeft = 7;
+      showToast('🔫 Metralhadora .50 Browning — Rajada!');
+    }
+
+    function fireSingle50Round() {
+      playBrowning50Sound();
+      mech.mgMuzzle.getWorldPosition(_vA); mech.mgMuzzle.getWorldQuaternion(_qA);
+      worldRoot.worldToLocal(_vA);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(_qA).normalize();
+      const tr = new THREE.Mesh(geoTracer, MAT.muzzleFlash);
+      tr.position.copy(_vA); tr.lookAt(_vB.copy(_vA).add(dir));
+      worldRoot.add(tr);
+      projectiles.push({ mesh: tr, vel: dir.multiplyScalar(48), type: 'mg', life: 0, maxLife: 0.65 });
+    }
+
+    function triggerHeavyPunch() {
+      ensureAudio(); activeMechWeapon = 2;
+      if (mech.punchTimer > 0) return;
+      mech.punchTimer = 0.65;
+      showToast('✊ Golpe pesado do TANKHEAD!');
+    }
+
+    // =========================================================================
+    // 8. RELAÇÃO ENTRE PERSONAGENS, MODO AUTÔNOMO INICIAL & CONTROLES
+    // =========================================================================
+    // activeUnit começa em NULL => TODOS os 3 exploram e trabalham sozinhos até você assumir o controle!
+    let activeUnit = null; // null (Autônomo) | 0 (SPARK) | 1 (NOVA) | 2 (CYBER) | 'MECH'
+    let activeMechWeapon = 0;
+    let cameraMode = 'lineup';
+    let camLerpTarget = null;
+    let hudTurretDir = 0; // -1 esquerda | 0 parado | +1 direita (rotação 360° via botões HUD)
+    const rosterDefs = [
+      { key: 0,      label: '🔧 SPARK (Mecânica)' },
+      { key: 1,      label: '🧭 NOVA (Piloto)' },
+      { key: 2,      label: '🛡️ CYBER (Armeiro)' },
+      { key: 'MECH', label: '🤖 TANKHEAD' }
+    ];
+    const rosterBtns = [];
+    rosterDefs.forEach(def => {
+      const b = document.createElement('button');
+      b.className = 'tac-btn';
+      b.textContent = def.label;
+      b.addEventListener('click', () => { ensureAudio(); selectUnit(def.key); });
+      rosterRow.appendChild(b);
+      rosterBtns.push({ key: def.key, btn: b });
+    });
+
+    function drawGear(c, silent = false) {
+      if (c.gearDrawn) return;
+      c.gearDrawn = true;
+      c.rightArm.wrist.add(c.gear.mesh);
+      c.gear.mesh.position.set(0, -0.025, 0.03);
+      c.gear.mesh.rotation.set(Math.PI * 0.5, 0, 0);
+      if (!silent) playClickSound(1120);
+    }
+
+    function stowGear(c, silent = false) {
+      if (!c.gearDrawn) return;
+      c.gearDrawn = false;
+      c.holsterSocket.add(c.gear.mesh);
+      c.gear.mesh.position.set(0, 0, 0);
+      c.gear.mesh.rotation.set(0, 0, 0);
+      if (!silent) playClickSound(700);
+    }
+
+    function updateHUD() {
+      statusPill.classList.remove('mech', 'auto');
+      const crewIn = characters.filter(c => c.crewState === 'SEATED').length;
+      if (activeUnit === null) {
+        statusPill.textContent = `👁️ MODO AUTÔNOMO • Descanso (${crewIn}/3 no Mech)`;
+        statusPill.classList.add('auto');
+      } else if (activeUnit === 'MECH') {
+        statusPill.textContent = `🤖 LÍDER: TANKHEAD • TRIPULAÇÃO ${crewIn}/3`;
+        statusPill.classList.add('mech');
+      } else {
+        const c = characters[activeUnit];
+        statusPill.textContent = `🚀 LÍDER: ${c.name} • ${c.roleLabel}`;
+      }
+
+      btnAuto.classList.toggle('active', activeUnit === null);
+      rosterBtns.forEach(rb => rb.btn.classList.toggle('active', rb.key === activeUnit));
+
+      const anyFollowing = characters.some(c => c.isFollowing);
+      btnSquad.classList.toggle('squad-on', anyFollowing);
+      btnSquad.textContent = anyFollowing ? '🤝 Dispensar (Y Esq.)' : '🤝 Formar Equipe';
+
+      if (activeUnit === 'MECH') {
+        btnEmbark.textContent = crewIn > 0 ? `🚪 Descer 1 (${crewIn}/3)` : '🚪 Sem Tripulação';
+        btnEmbark.classList.toggle('active', crewIn > 0);
+      } else if (typeof activeUnit === 'number') {
+        btnEmbark.textContent = `🚪 Entrar c/ ${characters[activeUnit].name} (E)`;
+        btnEmbark.classList.remove('active');
+      } else {
+        btnEmbark.textContent = '🚪 Entrar / Sair (E)';
+        btnEmbark.classList.remove('active');
+      }
+
+      btnDisembarkAll.textContent = crewIn > 0 ? `🚪 Desembarcar Todos (${crewIn}/3 • X Esq.)` : '🚪 Desembarcar Todos (Z / X Esq.)';
+      btnDisembarkAll.classList.toggle('active', crewIn > 0);
+
+      btnCabin.textContent = mech.cabinOpen ? '🔒 Fechar Cabine (O)' : '🔓 Cabine (O)';
+      btnCabin.classList.toggle('active', mech.cabinOpen);
+      btnCrouch.classList.toggle('active', typeof activeUnit === 'number' && characters[activeUnit].crouching);
+    }
+
+    function releaseToAutonomous() {
+      ensureAudio();
+      activeUnit = null;
+      characters.forEach(c => {
+        if (c.crewState === 'OUTSIDE') {
+          c.isFollowing = false;
+          c.crouching = false;
+          pickNextLeisureActivity(c);
+        }
+      });
+      showToast('👁️ Controle liberado — Trio em modo descanso!');
+      updateHUD();
+    }
+
+    function selectUnit(key) {
+      if (typeof key === 'number' && characters[key].crewState !== 'OUTSIDE') {
+        showToast(`🔒 ${characters[key].name} está dentro do TANKHEAD! Controle o Mech e aperte E para desembarcar.`);
+        return;
+      }
+      activeUnit = key;
+      if (typeof key === 'number') {
+        const c = characters[key];
+        c.isFollowing = false;
+        c.crouching = false;
+        c.phoneMesh.visible = false;
+        c.cigMesh.visible = false;
+        c.talkPartner = null;
+        showToast(`🚀 Comando: ${c.name} (${c.roleLabel}) — Aproxime do Mech e aperte E para entrar!`);
+      } else {
+        showToast('🤖 Comando: TANKHEAD (Q/E ou J/L giram a torre 360°!)');
+      }
+      if (cameraMode === 'close') focusCameraOnLeader();
+      updateHUD();
+    }
+
+    function toggleLeaderGear() {
+      ensureAudio();
+      if (activeUnit === null) { showToast('Clique em um personagem primeiro para controlar!'); return; }
+      if (activeUnit === 'MECH') { return; }
+      const l = characters[activeUnit];
+      const shouldDraw = !l.gearDrawn;
+      if (shouldDraw) drawGear(l); else stowGear(l);
+      characters.forEach(m => { if (m.isFollowing && m.crewState === 'OUTSIDE') { if (shouldDraw) drawGear(m, true); else stowGear(m, true); } });
+      showToast(shouldDraw ? `🔧 ${l.name} equipou ferramenta sci-fi` : `👋 ${l.name} guardou equipamento`);
+    }
+
+    function triggerLeaderAction() {
+      ensureAudio();
+      if (activeUnit === null) { fire17PdrCannon(); return; }
+      if (activeUnit === 'MECH') {
+        if (activeMechWeapon === 0) fire17PdrCannon();
+        else if (activeMechWeapon === 1) fireBrowning50Burst();
+        else triggerHeavyPunch();
+        return;
+      }
+      const l = characters[activeUnit];
+      if (!l.gearDrawn) drawGear(l, true);
+      l.actionTimer = 0.36;
+      spawnSciFiFX(l, false);
+      // Seguidores disparam em cascata junto com o líder (exato do Trio Sci-Fi!)
+      characters.forEach((m, i) => {
+        if (m !== l && m.isFollowing && m.crewState === 'OUTSIDE') {
+          m.root.rotation.y = l.root.rotation.y;
+          setTimeout(() => {
+            if (!m.gearDrawn) drawGear(m, true);
+            m.actionTimer = 0.36;
+            spawnSciFiFX(m, false);
+          }, 90 + i * 70);
+        }
+      });
+    }
+
+    function dismissFollowers() {
+      ensureAudio();
+      if (!characters.some(c => c.isFollowing)) { showToast('🫡 Nenhum personagem seguindo.'); return; }
+      characters.forEach(c => {
+        if (c.isFollowing) {
+          c.isFollowing = false;
+          c.crouching = false;
+          pickNextLeisureActivity(c);
+        }
+      });
+      playRecruitChirp(true);
+      showToast('🫡 Equipe dispensada — voltando ao descanso!');
+      updateHUD();
+    }
+
+    function toggleSquadFollow() {
+      ensureAudio();
+      if (activeUnit === null) { selectUnit(0); }
+      if (characters.some(c => c.isFollowing)) { dismissFollowers(); return; }
+      characters.forEach(c => {
+        if (c.index !== activeUnit && c.crewState === 'OUTSIDE') {
+          c.isFollowing = true;
+          c.crouching = false;
+        }
+      });
+      playRecruitChirp(false);
+      const leaderName = activeUnit === 'MECH' ? 'TANKHEAD' : characters[activeUnit].name;
+      showToast(`🤝 Equipe seguindo ${leaderName}!`);
+      updateHUD();
+    }
+
+    function toggleLeaderCrouch() {
+      if (typeof activeUnit !== 'number') return;
+      const l = characters[activeUnit];
+      l.crouching = !l.crouching;
+      characters.forEach(m => { if (m.isFollowing && m.crewState === 'OUTSIDE') m.crouching = l.crouching; });
+      updateHUD();
+    }
+
+    function toggleCabinOpen() {
+      ensureAudio();
+      mech.cabinOpen = !mech.cabinOpen;
+      mech.autoCloseTimer = 0;
+      mech.hatchOpen = mech.cabinOpen || characters.some(c => c.crewState === 'SEATED' && c.crewSeat === 'armorer');
+      playHydraulicCabin(mech.cabinOpen);
+      showToast(mech.cabinOpen ? '🔓 Cabine aberta & TANKHEAD ajoelhado!' : '🔒 Cabine fechada!');
+      updateHUD();
+    }
+
+    // ENTRADA E SAÍDA INDIVIDUAL POR APROXIMAÇÃO (sem botão de embarcar todos!)
+    function tryEnterOrExitMechIndividual() {
+      ensureAudio();
+
+      // Caso 1: Jogador está controlando um personagem fora do Mech -> entra APENAS esse personagem se estiver perto!
+      if (typeof activeUnit === 'number') {
+        const c = characters[activeUnit];
+        if (c.crewState !== 'OUTSIDE') return;
+        const dist = c.root.position.distanceTo(mech.root.position);
+        if (dist > 4.4) {
+          showToast(`🚶 Aproxime ${c.name} do TANKHEAD para entrar! (${dist.toFixed(1)}m)`);
+          return;
+        }
+        stowGear(c, true);
+        c.phoneMesh.visible = false;
+        c.cigMesh.visible = false;
+        c.isFollowing = false;
+        c.crouching = false;
+        c.crewState = 'WALK_TO_RAMP';
+
+        if (!mech.cabinOpen) {
+          mech.cabinOpen = true;
+          playHydraulicCabin(true);
+        }
+        mech.hatchOpen = true;
+        mech.speed = 0;
+        mech.autoCloseTimer = 0;
+
+        showToast(`🚪 ${c.name} (${c.roleLabel}) entrando no TANKHEAD!`);
+        updateHUD();
+        return;
+      }
+
+      // Caso 2: Jogador está controlando o TANKHEAD -> desembarca 1 tripulante por vez (o último a bordo)!
+      if (activeUnit === 'MECH') {
+        const seatedList = characters.filter(c => c.crewState === 'SEATED');
+        if (seatedList.length === 0) {
+          showToast('🤖 Nenhum tripulante dentro do TANKHEAD. Selecione um personagem e aproxime dele!');
+          return;
+        }
+        const c = seatedList[seatedList.length - 1];
+        if (!mech.cabinOpen) {
+          mech.cabinOpen = true;
+          playHydraulicCabin(true);
+        }
+        mech.speed = 0;
+        mech.autoCloseTimer = 0;
+
+        c.root.updateWorldMatrix(true, false);
+        _vA.setFromMatrixPosition(c.root.matrixWorld);
+        worldRoot.worldToLocal(_vA);
+        worldRoot.add(c.root);
+        c.root.position.copy(_vA);
+        c.root.scale.setScalar(HUMAN_SCALE);
+        c.climbStart.copy(_vA);
+        const spread = (c.index - 1) * 1.4;
+        c.climbEnd.set(spread, 0, 3.65).applyAxisAngle(_vUp, mech.root.rotation.y).add(mech.root.position);
+        c.climbEnd.y = 0;
+        c.climbT = 0;
+        c.crewState = 'CLIMB_OUT';
+
+        showToast(`🚪 ${c.name} descendo pela rampa do TANKHEAD!`);
+        updateHUD();
+        return;
+      }
+
+      showToast('Clique em um personagem (SPARK, NOVA ou CYBER) e leve-o até o TANKHEAD para entrar!');
+    }
+
+    // DESEMBARQUE DE TODOS OS TRIPULANTES DE UMA VEZ (Botão HUD, Tecla Z ou Botão X do Controle Esquerdo Quest 3S)
+    function disembarkAllCrew() {
+      ensureAudio();
+      const inside = characters.filter(c => c.crewState === 'SEATED' || c.crewState === 'CLIMB_IN' || c.crewState === 'WALK_TO_RAMP');
+      if (inside.length === 0) {
+        showToast('🤖 Nenhum tripulante dentro do TANKHEAD!');
+        return;
+      }
+      if (!mech.cabinOpen) {
+        mech.cabinOpen = true;
+        playHydraulicCabin(true);
+      }
+      mech.speed = 0;
+      mech.autoCloseTimer = 0;
+
+      inside.forEach((c, idx) => {
+        if (c.crewState === 'WALK_TO_RAMP') {
+          c.crewState = 'OUTSIDE';
+          return;
+        }
+        c.root.updateWorldMatrix(true, false);
+        _vA.setFromMatrixPosition(c.root.matrixWorld);
+        worldRoot.worldToLocal(_vA);
+        worldRoot.add(c.root);
+        c.root.position.copy(_vA);
+        c.root.scale.setScalar(HUMAN_SCALE);
+        c.climbStart.copy(_vA);
+        const spread = (c.index - 1) * 1.45;
+        c.climbEnd.set(spread, 0, 3.65 + idx * 0.40).applyAxisAngle(_vUp, mech.root.rotation.y).add(mech.root.position);
+        c.climbEnd.y = 0;
+        c.climbT = -idx * 0.28; // Descida em sequência suave pela rampa
+        c.crewState = 'CLIMB_OUT';
+      });
+
+      showToast(`🚪 Desembarcando todos os ${inside.length} tripulantes do TANKHEAD!`);
+      updateHUD();
+    }
+
+    function respawnFormation() {
+      mech.root.position.set(0, 0, -1.25); mech.root.rotation.set(0, 0, 0);
+      mech.turretAngle = 0.20; mech.speed = 0;
+      mech.cabinOpen = false; mech.cabinAnim = 0; mech.kneelAnim = 0; mech.autoCloseTimer = 0;
+      characters.forEach(c => {
+        worldRoot.add(c.root);
+        c.root.scale.setScalar(HUMAN_SCALE);
+        c.root.position.copy(c.spawnPos); c.root.rotation.set(0, c.spawnYaw, 0);
+        c.vel.set(0, 0, 0); c.vy = 0; c.grounded = true;
+        c.crouching = false; c.isFollowing = false; c.actionTimer = 0;
+        c.crewState = 'OUTSIDE';
+        c.phoneMesh.visible = false; c.cigMesh.visible = false; c.talkPartner = null;
+        stowGear(c, true);
+        pickNextLeisureActivity(c);
+      });
+      if (xrState.isAR && reticleGroup.visible) worldRoot.position.copy(reticleGroup.position);
+      activeUnit = null;
+      updateHUD();
+      showToast('🎯 Trio Sci-Fi e TANKHEAD restaurados!');
+    }
+
+    function setCameraMode(mode) {
+      cameraMode = mode;
+      [camLineupBtn, camCockpitBtn, camRearWinBtn, camCloseBtn, camFreeBtn].forEach(b => b.classList.remove('active'));
+      if (xrState.isAR) return;
+      const mp = mech.root.position;
+      if (mode === 'lineup') {
+        camLineupBtn.classList.add('active');
+        camLerpTarget = { pos: new THREE.Vector3(mp.x + 4.8, 4.0, mp.z + 9.6), target: new THREE.Vector3(mp.x, 2.2, mp.z + 1.4) };
+      } else if (mode === 'cockpit') {
+        camCockpitBtn.classList.add('active');
+        if (!mech.cabinOpen) { mech.cabinOpen = true; playHydraulicCabin(true); updateHUD(); }
+        _vA.set(0.35, 3.35, 3.65).applyAxisAngle(_vUp, mech.root.rotation.y).add(mp);
+        _vB.set(0.0, 2.65, 0.05).applyAxisAngle(_vUp, mech.root.rotation.y).add(mp);
+        camLerpTarget = { pos: _vA.clone(), target: _vB.clone() };
+      } else if (mode === 'rearwin') {
+        camRearWinBtn.classList.add('active');
+        _vA.set(0.0, 4.45, -4.35).applyAxisAngle(_vUp, mech.root.rotation.y).add(mp);
+        _vB.set(0.0, 4.10,  0.10).applyAxisAngle(_vUp, mech.root.rotation.y).add(mp);
+        camLerpTarget = { pos: _vA.clone(), target: _vB.clone() };
+      } else if (mode === 'close') {
+        camCloseBtn.classList.add('active');
+        focusCameraOnLeader();
+      } else {
+        camFreeBtn.classList.add('active');
+        camLerpTarget = null;
+      }
+    }
+
+    function focusCameraOnLeader() {
+      if (xrState.isAR) return;
+      if (activeUnit === 'MECH' || activeUnit === null) {
+        const p = mech.root.position;
+        camLerpTarget = { pos: new THREE.Vector3(p.x + 4.5, 4.2, p.z + 6.5), target: new THREE.Vector3(p.x, 2.9, p.z) };
+      } else {
+        const l = characters[activeUnit];
+        const p = l.root.position;
+        camLerpTarget = {
+          pos: new THREE.Vector3(p.x + Math.sin(l.root.rotation.y) * 2.2, 1.55, p.z + Math.cos(l.root.rotation.y) * 2.2),
+          target: new THREE.Vector3(p.x, 1.05, p.z)
+        };
+      }
+    }
+
+    // =========================================================================
+    // 9. IA AUTÔNOMA DE DESCANSO SOCIAL (CAMINHAR, CONVERSAR, CELULAR, FUMAR, ESPREGUIÇAR)
+    // =========================================================================
+    function pickNextLeisureActivity(c) {
+      c.phoneMesh.visible = false;
+      c.cigMesh.visible = false;
+      c.crouching = false;
+      if (c.gearDrawn) stowGear(c, true);
+      if (c.talkPartner) {
+        if (c.talkPartner.talkPartner === c) c.talkPartner.talkPartner = null;
+        c.talkPartner = null;
+      }
+
+      const mp = mech.root.position;
+      const r = Math.random();
+
+      // Tenta puxar conversa com outro personagem livre!
+      if (r < 0.26) {
+        const freePeers = characters.filter(o => o !== c && o.crewState === 'OUTSIDE' && !o.isFollowing && activeUnit !== o.index && o.idleState !== 'TALK');
+        if (freePeers.length > 0) {
+          const peer = freePeers[Math.floor(Math.random() * freePeers.length)];
+          c.idleState = 'TALK';
+          c.talkPartner = peer;
+          c.idleTimer = 6.5 + Math.random() * 4.0;
+          peer.idleState = 'TALK';
+          peer.talkPartner = c;
+          peer.phoneMesh.visible = false;
+          peer.cigMesh.visible = false;
+          peer.idleTimer = c.idleTimer;
+          return;
+        }
+      }
+
+      if (r < 0.48) {
+        // Caminhando relaxado pelo perímetro
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 2.6 + Math.random() * 2.8;
+        c.idleTarget.set(mp.x + Math.cos(ang) * rad, 0, mp.z + Math.sin(ang) * rad);
+        c.idleState = 'STROLL';
+        c.idleTimer = 5.5 + Math.random() * 3.5;
+      } else if (r < 0.66) {
+        // Mexendo no celular / datapad iluminado
+        c.idleState = 'PHONE';
+        c.phoneMesh.visible = true;
+        c.idleTimer = 5.0 + Math.random() * 4.0;
+      } else if (r < 0.82) {
+        // Fumando cigarro com ponta em brasa + baforadas de fumaça 3D
+        c.idleState = 'SMOKE';
+        c.cigMesh.visible = true;
+        c.smokeTimer = 1.4;
+        c.idleTimer = 6.0 + Math.random() * 4.5;
+      } else if (r < 0.93) {
+        // Espreguiçando (erguendo os braços e alongando as costas)
+        c.idleState = 'STRETCH';
+        c.idleTimer = 3.2 + Math.random() * 1.4;
+      } else {
+        // Descanso relaxado olhando ao redor
+        c.idleState = 'RELAX';
+        c.idleTimer = 3.5 + Math.random() * 3.0;
+      }
+    }
+
+    // Inicia já com 3 atividades diferentes bem visíveis: SPARK fumando, NOVA no celular, CYBER espreguiçando!
+    characters[0].idleState = 'SMOKE'; characters[0].cigMesh.visible = true; characters[0].idleTimer = 7.0;
+    characters[1].idleState = 'PHONE'; characters[1].phoneMesh.visible = true; characters[1].idleTimer = 6.5;
+    characters[2].idleState = 'STRETCH'; characters[2].idleTimer = 4.2;
+
+    // =========================================================================
+    // 10. CONTROLES DESKTOP & WEBXR META QUEST 3S (TORRE 360° + ENTRADA INDIVIDUAL)
+    // =========================================================================
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Escape') releaseToAutonomous();
+      else if (e.code === 'KeyF') triggerLeaderAction();
+      else if (e.code === 'KeyQ' && activeUnit !== 'MECH') toggleLeaderGear();
+      else if (e.code === 'KeyC') toggleLeaderCrouch();
+      else if (e.code === 'KeyE' && activeUnit !== 'MECH') tryEnterOrExitMechIndividual();
+      else if (e.code === 'KeyV' && activeUnit === 'MECH') tryEnterOrExitMechIndividual();
+      else if (e.code === 'KeyZ') disembarkAllCrew();
+      else if (e.code === 'KeyO') toggleCabinOpen();
+      else if (e.code === 'Digit1') fire17PdrCannon();
+      else if (e.code === 'Digit2') fireBrowning50Burst();
+      else if (e.code === 'Digit3') triggerHeavyPunch();
+      else if (e.code === 'KeyX') respawnFormation();
+      else if (e.code === 'Tab') {
+        e.preventDefault();
+        const order = [0, 1, 2, 'MECH'];
+        const curIdx = order.indexOf(activeUnit);
+        selectUnit(order[(curIdx + 1) % order.length]);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (typeof activeUnit === 'number') characters[activeUnit].jumpBufferTimer = 0.14;
+        else triggerLeaderAction();
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0;
+    renderer.domElement.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; camLerpTarget = null; });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (xrState.isAR || Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const targets = [...characters.filter(c => c.crewState === 'OUTSIDE').map(c => c.hitMesh), mech.hitMesh];
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0 && hits[0].object.userData.unit !== undefined) {
+        ensureAudio();
+        selectUnit(hits[0].object.userData.unit);
+      }
+    });
+
+    btnAuto.addEventListener('click', releaseToAutonomous);
+    btnSquad.addEventListener('click', toggleSquadFollow);
+    btnEmbark.addEventListener('click', tryEnterOrExitMechIndividual);
+    btnDisembarkAll.addEventListener('click', disembarkAllCrew);
+    btnCabin.addEventListener('click', toggleCabinOpen);
+    btnLight.addEventListener('click', () => { isSciFiLight = !isSciFiLight; applyLightingPreset(); });
+    btnReset.addEventListener('click', () => { ensureAudio(); respawnFormation(); });
+    btnAction.addEventListener('click', triggerLeaderAction);
+    btnDraw.addEventListener('click', toggleLeaderGear);
+    btnCrouch.addEventListener('click', toggleLeaderCrouch);
+
+    // Botões de segurar para girar a torre 360° suavemente (mouse e toque!)
+    btnTurretL.addEventListener('pointerdown', () => { hudTurretDir = 1; });
+    btnTurretR.addEventListener('pointerdown', () => { hudTurretDir = -1; });
+    window.addEventListener('pointerup', () => { hudTurretDir = 0; });
+
+    btnCannon.addEventListener('click', fire17PdrCannon);
+    btnMg.addEventListener('click', fireBrowning50Burst);
+    btnPunch.addEventListener('click', triggerHeavyPunch);
+    camLineupBtn.addEventListener('click', () => setCameraMode('lineup'));
+    camCockpitBtn.addEventListener('click', () => setCameraMode('cockpit'));
+    camRearWinBtn.addEventListener('click', () => setCameraMode('rearwin'));
+    camCloseBtn.addEventListener('click', () => setCameraMode('close'));
+    camFreeBtn.addEventListener('click', () => setCameraMode('free'));
+
+    // --- CALIBRAÇÃO META QUEST 3S (immersive-ar, 7.0cm/hum, ZERO DRIFT) ---
+    const reticleGroup = new THREE.Group();
+    reticleGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.00225, 12, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })));
+    reticleGroup.add(new THREE.Mesh(new THREE.RingGeometry(0.0045, 0.0068, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })));
+    reticleGroup.visible = false;
+    scene.add(reticleGroup);
+
+    const leftLaserLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+    );
+    leftLaserLine.visible = false;
+    scene.add(leftLaserLine);
+
+    let leftHitTestSource = null, leftInputSource = null;
+    const xrInput = { moveX: 0, moveY: 0, turretHeld: false, selectPrev: false, xPrev: false, yPrev: false, firePrev: false, gripPrev: false, aPrev: false, bPrev: false };
+
+    btnXr.addEventListener('click', () => {
+      ensureAudio();
+      if (!navigator.xr) { showToast('WebXR indisponível neste navegador. Abra no Meta Quest 3S!'); return; }
+      const curSession = renderer.xr.getSession();
+      if (curSession) { curSession.end(); return; }
+      navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures: ['local-floor'],
+        optionalFeatures: ['hit-test', 'dom-overlay'],
+        domOverlay: { root: document.body }
+      }).then((session) => {
+        renderer.xr.setReferenceSpaceType('local-floor');
+        renderer.xr.setSession(session);
+        xrState.isAR = true;
+        scene.background = null; scene.fog = null;
+        studioGroup.visible = false; arShadowFloor.visible = true;
+        worldRoot.scale.setScalar(AR_WORLD_SCALE);
+        worldRoot.position.set(0, 0, -0.72);
+        if (mech.cockpitLight) { mech.cockpitLight.distance = 3.2 * AR_WORLD_SCALE; mech.cockpitLight.intensity = 0.45; }
+        btnXr.textContent = '❌ Sair AR';
+
+        session.addEventListener('end', () => {
+          xrState.isAR = false; leftHitTestSource = null; leftInputSource = null;
+          reticleGroup.visible = false; leftLaserLine.visible = false;
+          studioGroup.visible = true; arShadowFloor.visible = false;
+          worldRoot.scale.setScalar(1); worldRoot.position.set(0, 0, 0);
+          if (mech.cockpitLight) { mech.cockpitLight.distance = 3.2; mech.cockpitLight.intensity = 1.4; }
+          applyLightingPreset();
+          btnXr.textContent = '🥽 AR (Quest 3S)';
+        });
+      }).catch(err => showToast('Erro AR: ' + (err?.message || 'verifique permissões')));
+    });
+
+    function updateQuestControllers(frame) {
+      const session = renderer.xr.getSession();
+      if (!session || !frame) return;
+      const refSpace = renderer.xr.getReferenceSpace();
+      if (!refSpace) return;
+      xrInput.moveX = 0; xrInput.moveY = 0; xrInput.turretHeld = false;
+
+      for (const source of session.inputSources) {
+        const gp = source.gamepad;
+        if (source.handedness === 'left') {
+          if (DISABLE_LEFT_THUMBSTICK) { /* Analógico esquerdo 100% bloqueado */ }
+          if (leftInputSource !== source) {
+            leftInputSource = source;
+            if (session.requestHitTestSource && source.targetRaySpace) {
+              session.requestHitTestSource({ space: source.targetRaySpace }).then(src => { leftHitTestSource = src; }).catch(() => {});
+            }
+          }
+          const rayPose = source.targetRaySpace ? frame.getPose(source.targetRaySpace, refSpace) : null;
+          if (rayPose) {
+            leftLaserLine.visible = true;
+            leftLaserLine.position.set(rayPose.transform.position.x, rayPose.transform.position.y, rayPose.transform.position.z);
+            leftLaserLine.quaternion.set(rayPose.transform.orientation.x, rayPose.transform.orientation.y, rayPose.transform.orientation.z, rayPose.transform.orientation.w);
+            leftLaserLine.scale.set(1, 1, 1.8);
+          }
+          if (gp) {
+            const trig = !!(gp.buttons[0] && gp.buttons[0].pressed);
+            const btnX = !!(gp.buttons[4] && gp.buttons[4].pressed);
+            const btnY = !!(gp.buttons[5] && gp.buttons[5].pressed);
+            if (trig && !xrInput.selectPrev && rayPose) {
+              _vA.copy(leftLaserLine.position);
+              _vB.set(0, 0, -1).applyQuaternion(leftLaserLine.quaternion).normalize();
+              raycaster.set(_vA, _vB);
+              const targets = [...characters.filter(c => c.crewState === 'OUTSIDE').map(c => c.hitMesh), mech.hitMesh];
+              const hits = raycaster.intersectObjects(targets, false);
+              if (hits.length > 0 && hits[0].object.userData.unit !== undefined) {
+                selectUnit(hits[0].object.userData.unit);
+              } else if (reticleGroup.visible) {
+                worldRoot.position.copy(reticleGroup.position);
+                showToast('📍 TANKHEAD e Trio posicionados na superfície!');
+              }
+            }
+            if (btnX && !xrInput.xPrev) {
+              const hasCrewInside = characters.some(c => c.crewState === 'SEATED' || c.crewState === 'CLIMB_IN' || c.crewState === 'WALK_TO_RAMP');
+              if (hasCrewInside || activeUnit === 'MECH') disembarkAllCrew();
+              else toggleLeaderGear();
+            }
+            if (btnY && !xrInput.yPrev) {
+              if (characters.some(c => c.isFollowing)) dismissFollowers();
+              else releaseToAutonomous();
+            }
+            xrInput.selectPrev = trig; xrInput.xPrev = btnX; xrInput.yPrev = btnY;
+          }
+        } else if (source.handedness === 'right' && gp) {
+          const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+          if (Math.hypot(ax, ay) > 0.14) { xrInput.moveX = ax; xrInput.moveY = ay; }
+          const trigR = !!(gp.buttons[0] && gp.buttons[0].pressed);
+          const gripR = !!(gp.buttons[1] && gp.buttons[1].pressed);
+          const btnA  = !!(gp.buttons[4] && gp.buttons[4].pressed);
+          const btnB  = !!(gp.buttons[5] && gp.buttons[5].pressed);
+
+          if (trigR && !xrInput.firePrev) triggerLeaderAction();
+          if (gripR && !xrInput.gripPrev) {
+            if (activeUnit === 'MECH') toggleCabinOpen();
+            else toggleLeaderCrouch();
+          }
+          if (btnA && !xrInput.aPrev) {
+            if (activeUnit === 'MECH') {
+              activeMechWeapon = (activeMechWeapon + 1) % 3;
+              showToast(`🎯 Arma Mech: ${['Canhão 17-pdr', '.50 Browning', 'Soco Pesado'][activeMechWeapon]}`);
+            } else if (typeof activeUnit === 'number') {
+              characters[activeUnit].jumpBufferTimer = 0.14;
+            }
+          }
+          // Botão B direito: se controlando personagem -> entra no Mech | se controlando Mech -> gira torre 360° (segurando)
+          if (activeUnit === 'MECH') {
+            xrInput.turretHeld = btnB;
+          } else if (btnB && !xrInput.bPrev) {
+            tryEnterOrExitMechIndividual();
+          }
+
+          xrInput.firePrev = trigR; xrInput.gripPrev = gripR; xrInput.aPrev = btnA; xrInput.bPrev = btnB;
+        }
+      }
+
+      if (leftHitTestSource) {
+        const res = frame.getHitTestResults(leftHitTestSource);
+        if (res.length > 0) {
+          const pose = res[0].getPose(refSpace);
+          if (pose) {
+            reticleGroup.visible = true;
+            reticleGroup.position.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z);
+            leftLaserLine.scale.set(1, 1, Math.max(0.05, leftLaserLine.position.distanceTo(reticleGroup.position)));
+          }
+        } else reticleGroup.visible = false;
+      }
+    }
+
+    // =========================================================================
+    // 11. ATUALIZAÇÃO DO TANKHEAD, PERSONAGENS (AUTÔNOMO + RECRUTAMENTO) & FX
+    // =========================================================================
+    function updateTankhead(dt, time) {
+      const anyBoarding = characters.some(c => c.crewState === 'WALK_TO_RAMP' || c.crewState === 'CLIMB_IN' || c.crewState === 'CLIMB_OUT');
+      const isControlled = activeUnit === 'MECH' && !anyBoarding && !mech.cabinOpen;
+      mech.selRing.visible = activeUnit === 'MECH';
+
+      // Fecha a cabine automaticamente 1.2s após terminar uma entrada/saída individual
+      if (!anyBoarding && mech.autoCloseTimer > 0) {
+        mech.autoCloseTimer -= dt;
+        if (mech.autoCloseTimer <= 0 && mech.cabinOpen) {
+          mech.cabinOpen = false;
+          playHydraulicCabin(false);
+          updateHUD();
+        }
+      }
+
+      const wantsKneel = mech.cabinOpen || anyBoarding;
+      mech.kneelAnim = THREE.MathUtils.lerp(mech.kneelAnim, wantsKneel ? 1 : 0, Math.min(1, dt * 3.8));
+      mech.cabinAnim = THREE.MathUtils.lerp(mech.cabinAnim, mech.cabinOpen ? 1 : 0, Math.min(1, dt * 4.2));
+
+      mech.clamshellHatch.rotation.x = -mech.cabinAnim * 2.05;
+      mech.rampPivot.visible = mech.cabinAnim > 0.08;
+      mech.rampPivot.rotation.x = 0.72 + (1 - mech.cabinAnim) * 0.85;
+      mech.rampPivot.scale.z = Math.max(0.05, mech.cabinAnim);
+
+      // ROTAÇÃO LIVRE 360° DA TORRE E DO CANHÃO 17-PDR!
+      // Funciona com J/L a qualquer momento, Q/E quando no Mech, botões HUD ⟲/⟳ ou botão B no Quest 3S!
+      let turretTurn = hudTurretDir;
+      if (keys['KeyJ'] || (activeUnit === 'MECH' && keys['KeyQ'])) turretTurn += 1;
+      if (keys['KeyL'] || (activeUnit === 'MECH' && keys['KeyE'])) turretTurn -= 1;
+      if (xrInput.turretHeld) turretTurn += 1;
+      if (turretTurn !== 0) {
+        mech.turretAngle += turretTurn * 1.65 * dt; // Rotação contínua 360° sem trava!
+      }
+      mech.turretYaw.rotation.y = mech.turretAngle;
+
+      // Movimentação do TANKHEAD quando sob controle do jogador
+      let inX = 0, inY = 0;
+      if (isControlled) {
+        inX = xrInput.moveX; inY = xrInput.moveY;
+        if (keys['KeyW'] || keys['ArrowUp']) inY -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) inY += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
+      }
+
+      const inputMag = Math.min(1, Math.hypot(inX, inY));
+      if (inputMag > 0.06) {
+        camera.getWorldDirection(_vCamFwd); _vCamFwd.y = 0;
+        if (_vCamFwd.lengthSq() < 1e-4) _vCamFwd.set(0, 0, -1);
+        _vCamFwd.normalize();
+        _vCamRight.set(-_vCamFwd.z, 0, _vCamFwd.x);
+        _vMoveDir.set(0, 0, 0).addScaledVector(_vCamFwd, -inY).addScaledVector(_vCamRight, inX).normalize();
+
+        const desiredYaw = Math.atan2(_vMoveDir.x, _vMoveDir.z);
+        let diff = desiredYaw - mech.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        mech.root.rotation.y += diff * Math.min(1, dt * 3.8);
+
+        mech.speed = THREE.MathUtils.lerp(mech.speed, 2.5 * inputMag, Math.min(1, dt * 4.5));
+        mech.root.position.x = THREE.MathUtils.clamp(mech.root.position.x + Math.sin(mech.root.rotation.y) * mech.speed * dt, -ARENA_LIMIT, ARENA_LIMIT);
+        mech.root.position.z = THREE.MathUtils.clamp(mech.root.position.z + Math.cos(mech.root.rotation.y) * mech.speed * dt, -ARENA_LIMIT, ARENA_LIMIT);
+      } else {
+        mech.speed = THREE.MathUtils.lerp(mech.speed, 0, Math.min(1, dt * 6.0));
+      }
+
+      mech.joyLeft.rotation.x = THREE.MathUtils.lerp(mech.joyLeft.rotation.x, -inY * 0.35, Math.min(1, dt * 8));
+      mech.joyRight.rotation.z = THREE.MathUtils.lerp(mech.joyRight.rotation.z, -inX * 0.35, Math.min(1, dt * 8));
+
+      mech.hatchAnim = THREE.MathUtils.lerp(mech.hatchAnim, mech.hatchOpen ? 1 : 0, Math.min(1, dt * 6));
+      mech.hatchPivot.rotation.x = -mech.hatchAnim * 1.48;
+
+      mech.cannonRecoilAmt = THREE.MathUtils.lerp(mech.cannonRecoilAmt, 0, Math.min(1, dt * 5.2));
+      mech.barrelRecoil.position.z = -mech.cannonRecoilAmt * 0.62;
+      mech.gunPitch.rotation.x = -mech.cannonRecoilAmt * 0.08;
+
+      if (mech.mgBurstLeft > 0) {
+        mech.mgCooldown -= dt;
+        if (mech.mgCooldown <= 0) { fireSingle50Round(); mech.mgBurstLeft--; mech.mgCooldown = 0.09; }
+      }
+
+      const walkRatio = Math.min(1, mech.speed / 2.4) * (1 - mech.kneelAnim);
+      if (walkRatio > 0.06) {
+        mech.walkPhase += dt * (2.4 + mech.speed * 1.15);
+        const sign = Math.sin(mech.walkPhase) >= 0 ? 1 : -1;
+        if (sign !== mech.lastStepSign) {
+          mech.lastStepSign = sign;
+          playHeavyStepSound();
+          _vA.set(sign * 1.05, 0.12, 0.15).applyAxisAngle(_vUp, mech.root.rotation.y).add(mech.root.position);
+          spawnPuff(_vA, 0x7a766a, 0.55, 0.5, 0.42);
+        }
+      }
+
+      const sL = Math.sin(mech.walkPhase) * walkRatio, cL = Math.cos(mech.walkPhase) * walkRatio;
+      const sR = -sL, cR = -cL;
+      const k = mech.kneelAnim;
+
+      mech.pelvis.position.y = mech.pelvisBaseY - k * 1.15 + Math.abs(Math.sin(mech.walkPhase)) * 0.14 * walkRatio + Math.sin(time * 1.8) * 0.024 * (1 - k);
+      mech.pelvis.rotation.z = sL * 0.055;
+      mech.torso.rotation.x = k * 0.10 - mech.cannonRecoilAmt * 0.06 + walkRatio * 0.05;
+      mech.torso.rotation.y = -sL * 0.06;
+
+      mech.legs.left.thigh.rotation.x = THREE.MathUtils.lerp(-0.52 + sL * 0.42, -1.18, k);
+      mech.legs.left.knee.rotation.x  = THREE.MathUtils.lerp( 1.04 + Math.max(0, cL) * 0.44, 2.05, k);
+      mech.legs.left.ankle.rotation.x = THREE.MathUtils.lerp(-0.52 - sL * 0.28, -0.87, k);
+      mech.legs.right.thigh.rotation.x = THREE.MathUtils.lerp(-0.52 + sR * 0.42, -1.18, k);
+      mech.legs.right.knee.rotation.x  = THREE.MathUtils.lerp( 1.04 + Math.max(0, cR) * 0.44, 2.05, k);
+      mech.legs.right.ankle.rotation.x = THREE.MathUtils.lerp(-0.52 - sR * 0.28, -0.87, k);
+
+      if (mech.punchTimer > 0) mech.punchTimer = Math.max(0, mech.punchTimer - dt);
+      const punchP = mech.punchTimer > 0 ? Math.sin((mech.punchTimer / 0.65) * Math.PI) : 0;
+      mech.arms.left.shoulder.rotation.x = sR * 0.36 - punchP * 1.42 + k * 0.28;
+      mech.arms.left.elbow.rotation.x = -0.34 - punchP * 0.22 - k * 0.35;
+      mech.arms.right.shoulder.rotation.x = sL * 0.36 + punchP * 0.28 + k * 0.28;
+      mech.arms.right.elbow.rotation.x = -0.34 - walkRatio * 0.14 - k * 0.35;
+
+      updateDieselAudio(walkRatio, isControlled);
+    }
+
+    function updateCharacters(dt, time) {
+      let followerSlot = 0;
+      let nearEntryPrompt = false;
+
+      // Verifica se o personagem controlado está perto do TANKHEAD para mostrar o aviso [E] Entrar
+      if (typeof activeUnit === 'number' && characters[activeUnit].crewState === 'OUTSIDE') {
+        const dMech = characters[activeUnit].root.position.distanceTo(mech.root.position);
+        nearEntryPrompt = dMech < 4.4;
+        mech.entryRing.visible = nearEntryPrompt;
+        if (nearEntryPrompt) {
+          contextPrompt.textContent = `🚪 Perto do TANKHEAD — Aperte [E] (ou B Dir.) para ${characters[activeUnit].name} entrar!`;
+        }
+      } else {
+        mech.entryRing.visible = false;
+      }
+      contextPrompt.classList.toggle('visible', nearEntryPrompt);
+
+      for (let idx = 0; idx < characters.length; idx++) {
+        const c = characters[idx];
+        const isLeader = activeUnit === idx && c.crewState === 'OUTSIDE';
+        if (c.actionTimer > 0) c.actionTimer = Math.max(0, c.actionTimer - dt);
+        if (c.cyberVisorMesh) c.cyberVisorMesh.material.emissiveIntensity = 1.45 + Math.sin(time * 3.2) * 0.25 + (c.actionTimer > 0 ? 1.4 : 0);
+
+        if (c.crewState === 'SEATED') {
+          c.selRing.visible = false;
+          c.phoneMesh.visible = false; c.cigMesh.visible = false;
+          if (c.crewSeat === 'armorer') {
+            c.pelvis.position.y = c.baseHipY; c.lowerSpine.rotation.x = 0.08;
+            c.leftLeg.hip.rotation.x = 0; c.leftLeg.knee.rotation.x = 0;
+            c.rightLeg.hip.rotation.x = 0; c.rightLeg.knee.rotation.x = 0;
+            c.leftArm.shoulder.rotation.set(-0.95, 0.15, 0.12); c.leftArm.elbow.rotation.set(-0.65, 0, 0);
+            c.rightArm.shoulder.rotation.set(-0.95, -0.15, -0.12); c.rightArm.elbow.rotation.set(-0.65, 0, 0);
+            c.head.rotation.y = Math.sin(time * 1.1) * 0.22;
+          } else {
+            c.pelvis.position.y = 0.38; c.lowerSpine.rotation.x = 0.10;
+            c.leftLeg.hip.rotation.x = -1.40; c.leftLeg.knee.rotation.x = 1.38;
+            c.rightLeg.hip.rotation.x = -1.40; c.rightLeg.knee.rotation.x = 1.38;
+            const wb = Math.sin(time * (c.crewSeat === 'mechanic' ? 8.5 : 3.2)) * 0.08;
+            c.leftArm.shoulder.rotation.set(-0.92 + wb, 0, 0.10); c.leftArm.elbow.rotation.set(-0.58, 0, 0);
+            c.rightArm.shoulder.rotation.set(-0.92 - wb, 0, -0.10); c.rightArm.elbow.rotation.set(-0.58, 0, 0);
+            c.head.rotation.y = Math.sin(time * 1.4 + c.index) * 0.28;
+          }
+          applyFingerPose(c.leftArm, 'grip', dt);
+          applyFingerPose(c.rightArm, 'grip', dt);
+          continue;
+        }
+
+        if (c.crewState === 'CLIMB_IN') {
+          c.selRing.visible = false;
+          c.climbT += dt * 0.95;
+          const t = THREE.MathUtils.clamp(c.climbT, 0, 1);
+          const socket = mech.crewSockets[c.crewSeat];
+          socket.updateWorldMatrix(true, false);
+          _vA.setFromMatrixPosition(socket.matrixWorld);
+          worldRoot.worldToLocal(_vA);
+          c.root.position.lerpVectors(c.climbStart, _vA, t);
+          c.root.position.y += Math.sin(t * Math.PI) * 0.35;
+          c.walkPhase += dt * 10.5;
+          const sL = Math.sin(c.walkPhase);
+          c.leftLeg.hip.rotation.x = sL * 0.65; c.leftLeg.knee.rotation.x = Math.max(0, -sL * 0.95);
+          c.rightLeg.hip.rotation.x = -sL * 0.65; c.rightLeg.knee.rotation.x = Math.max(0, sL * 0.95);
+          if (t >= 1) {
+            socket.add(c.root);
+            c.root.position.set(0, 0, 0); c.root.rotation.set(0, 0, 0);
+            c.root.scale.setScalar(HUMAN_SCALE * 0.86);
+            c.crewState = 'SEATED';
+            playClickSound(1050);
+            mech.autoCloseTimer = 1.0;
+            if (activeUnit === c.index) activeUnit = 'MECH';
+            showToast(`✅ ${c.name} assumiu o posto no TANKHEAD! (V/E no Mech para sair)`);
+            updateHUD();
+          }
+          continue;
+        }
+
+        if (c.crewState === 'CLIMB_OUT') {
+          c.selRing.visible = false;
+          c.climbT += dt * 0.95;
+          if (c.climbT < 0) continue;
+          const t = THREE.MathUtils.clamp(c.climbT, 0, 1);
+          c.root.position.lerpVectors(c.climbStart, c.climbEnd, t);
+          c.root.position.y = Math.max(0, c.root.position.y + Math.sin(t * Math.PI) * 0.25);
+          c.root.rotation.y = mech.root.rotation.y;
+          c.walkPhase += dt * 9.5;
+          const sL = Math.sin(c.walkPhase);
+          c.leftLeg.hip.rotation.x = sL * 0.58; c.leftLeg.knee.rotation.x = Math.max(0, -sL * 0.80);
+          c.rightLeg.hip.rotation.x = -sL * 0.58; c.rightLeg.knee.rotation.x = Math.max(0, sL * 0.80);
+          if (t >= 1) {
+            c.root.position.y = 0;
+            c.crewState = 'OUTSIDE';
+            mech.autoCloseTimer = 1.0;
+            activeUnit = c.index;
+            showToast(`🚶 ${c.name} saiu do TANKHEAD!`);
+            updateHUD();
+          }
+          continue;
+        }
+
+        if (c.crewState === 'WALK_TO_RAMP') {
+          _vA.set(0, 0, 2.75).applyAxisAngle(_vUp, mech.root.rotation.y).add(mech.root.position);
+          _vB.subVectors(_vA, c.root.position); _vB.y = 0;
+          const distRamp = _vB.length();
+          if (distRamp < 0.55 && mech.cabinAnim > 0.65) {
+            c.crewState = 'CLIMB_IN'; c.climbT = 0; c.climbStart.copy(c.root.position);
+            c.root.rotation.y = mech.root.rotation.y + Math.PI;
+            continue;
+          }
+          if (distRamp > 0.15) {
+            _vB.normalize();
+            c.vel.x = THREE.MathUtils.lerp(c.vel.x, _vB.x * 2.8, Math.min(1, dt * 8));
+            c.vel.z = THREE.MathUtils.lerp(c.vel.z, _vB.z * 2.8, Math.min(1, dt * 8));
+            c.root.position.x += c.vel.x * dt; c.root.position.z += c.vel.z * dt;
+            c.root.rotation.y = Math.atan2(c.vel.x, c.vel.z);
+            c.walkPhase += dt * 9.0;
+            const sL = Math.sin(c.walkPhase);
+            c.leftLeg.hip.rotation.x = sL * 0.62; c.leftLeg.knee.rotation.x = Math.max(0, -sL * 0.82);
+            c.rightLeg.hip.rotation.x = -sL * 0.62; c.rightLeg.knee.rotation.x = Math.max(0, sL * 0.82);
+          }
+          continue;
+        }
+
+        // Coyote Time + Jump Buffer + Land Squash (exato do Trio Sci-Fi!)
+        if (c.grounded) c.coyoteTimer = 0.13;
+        else c.coyoteTimer = Math.max(0, c.coyoteTimer - dt);
+
+        if (c.jumpBufferTimer > 0) {
+          c.jumpBufferTimer = Math.max(0, c.jumpBufferTimer - dt);
+          if (c.coyoteTimer > 0) {
+            c.vy = 3.75; c.grounded = false; c.coyoteTimer = 0; c.jumpBufferTimer = 0; c.crouching = false;
+          }
+        }
+        if (!c.grounded) {
+          c.vy -= 11.2 * dt; c.root.position.y += c.vy * dt;
+          if (c.root.position.y <= 0) {
+            c.root.position.y = 0; c.vy = 0; c.grounded = true; c.landSquash = 0.14;
+            playFootstep(true);
+          }
+        }
+        c.landSquash = THREE.MathUtils.lerp(c.landSquash, 0, Math.min(1, dt * 11));
+
+        let moveX = 0, moveZ = 0;
+        let forcedLookYaw = null;
+        let leisureMode = null;
+
+        if (isLeader) {
+          c.phoneMesh.visible = false;
+          c.cigMesh.visible = false;
+          const kX = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+          const kZ = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0);
+          const rawX = kX !== 0 ? kX : xrInput.moveX;
+          const rawZ = kZ !== 0 ? kZ : xrInput.moveY;
+          const mag = Math.min(1, Math.hypot(rawX, rawZ));
+
+          if (mag > 0.06) {
+            camera.getWorldDirection(_vA); _vA.y = 0;
+            if (_vA.lengthSq() < 1e-4) _vA.set(0, 0, -1);
+            _vA.normalize();
+            _vB.crossVectors(_vA, _vUp).normalize();
+            _vC.set(0, 0, 0).addScaledVector(_vB, rawX).addScaledVector(_vA, -rawZ).normalize();
+            const wantsSprint = !c.crouching && (!!keys['ShiftLeft'] || !!keys['ShiftRight'] || mag > 0.88);
+            const targetSpd = c.crouching ? 1.15 : (wantsSprint ? 3.85 : 2.00 * mag);
+            moveX = _vC.x * targetSpd;
+            moveZ = _vC.z * targetSpd;
+          }
+
+          for (let j = 0; j < characters.length; j++) {
+            const o = characters[j];
+            if (o !== c && !o.isFollowing && o.crewState === 'OUTSIDE' && o.root.position.distanceTo(c.root.position) < 0.72) {
+              o.isFollowing = true; o.crouching = false;
+              o.phoneMesh.visible = false; o.cigMesh.visible = false; o.talkPartner = null;
+              playRecruitChirp(false);
+              showToast(`🤝 ${o.name} entrou na equipe de ${c.name}!`);
+              updateHUD();
+            }
+          }
+        } else if (c.isFollowing && activeUnit !== null) {
+          c.phoneMesh.visible = false; c.cigMesh.visible = false;
+          followerSlot++;
+          const side = followerSlot % 2 === 1 ? -1 : 1;
+          const leaderPos = activeUnit === 'MECH' ? mech.root.position : characters[activeUnit].root.position;
+          const leaderYaw = activeUnit === 'MECH' ? mech.root.rotation.y : characters[activeUnit].root.rotation.y;
+          const distSide = activeUnit === 'MECH' ? 2.35 : 0.90;
+          const distBack = activeUnit === 'MECH' ? 1.85 : -0.92;
+          _vA.set(side * distSide, 0, distBack).applyAxisAngle(_vUp, leaderYaw).add(leaderPos);
+          _vB.subVectors(_vA, c.root.position); _vB.y = 0;
+          const d = _vB.length();
+          if (d > 0.25) {
+            _vB.normalize();
+            const spd = d > 1.8 ? 3.65 : d > 0.8 ? 2.15 : 1.25;
+            moveX = _vB.x * spd; moveZ = _vB.z * spd;
+          }
+        } else {
+          // DESCANSO SOCIAL AUTÔNOMO (sem manutenção automática!): caminhar, conversar, celular, fumar ou espreguiçar!
+          c.idleTimer -= dt;
+          leisureMode = c.idleState;
+
+          if (c.idleState === 'STROLL') {
+            _vB.subVectors(c.idleTarget, c.root.position); _vB.y = 0;
+            const d = _vB.length();
+            if (d < 0.35 || c.idleTimer <= 0) {
+              pickNextLeisureActivity(c);
+            } else {
+              _vB.normalize();
+              moveX = _vB.x * 1.15; moveZ = _vB.z * 1.15;
+            }
+          } else if (c.idleState === 'TALK' && c.talkPartner && c.talkPartner.crewState === 'OUTSIDE') {
+            _vB.subVectors(c.talkPartner.root.position, c.root.position); _vB.y = 0;
+            const d = _vB.length();
+            forcedLookYaw = Math.atan2(_vB.x, _vB.z);
+            if (d > 1.25) {
+              _vB.normalize();
+              moveX = _vB.x * 1.25; moveZ = _vB.z * 1.25;
+            }
+            if (c.idleTimer <= 0) pickNextLeisureActivity(c);
+          } else if (c.idleState === 'SMOKE') {
+            c.smokeTimer -= dt;
+            if (c.smokeTimer <= 0) {
+              c.smokeTimer = 1.9 + Math.random() * 1.2;
+              c.cigTip.getWorldPosition(_vA);
+              worldRoot.worldToLocal(_vA);
+              spawnPuff(_vA, 0xdbeafe, 0.14, 0.55, 0.85);
+            }
+            if (c.idleTimer <= 0) pickNextLeisureActivity(c);
+          } else {
+            if (c.idleTimer <= 0) pickNextLeisureActivity(c);
+          }
+        }
+
+        // Separação suave do Mech e entre os personagens
+        _vD.subVectors(c.root.position, mech.root.position); _vD.y = 0;
+        const dm = _vD.length();
+        if (dm < 1.68 && dm > 0.001) { _vD.normalize(); moveX += _vD.x * (1.68 - dm) * 4.0; moveZ += _vD.z * (1.68 - dm) * 4.0; }
+
+        for (let j = 0; j < characters.length; j++) {
+          const o = characters[j]; if (o === c || o.crewState !== 'OUTSIDE') continue;
+          _vD.subVectors(c.root.position, o.root.position); _vD.y = 0;
+          const d = _vD.length();
+          if (d < 0.62 && d > 0.001) { _vD.normalize(); moveX += _vD.x * (0.62 - d) * 3.0; moveZ += _vD.z * (0.62 - d) * 3.0; }
+        }
+
+        c.vel.x = THREE.MathUtils.lerp(c.vel.x, moveX, Math.min(1, dt * 11));
+        c.vel.z = THREE.MathUtils.lerp(c.vel.z, moveZ, Math.min(1, dt * 11));
+        c.root.position.x = THREE.MathUtils.clamp(c.root.position.x + c.vel.x * dt, -ARENA_LIMIT, ARENA_LIMIT);
+        c.root.position.z = THREE.MathUtils.clamp(c.root.position.z + c.vel.z * dt, -ARENA_LIMIT, ARENA_LIMIT);
+
+        const speed = Math.hypot(c.vel.x, c.vel.z);
+        let turnBank = 0;
+        const desiredYaw = speed > 0.14 ? Math.atan2(c.vel.x, c.vel.z) : forcedLookYaw;
+        if (desiredYaw !== null) {
+          let diff = desiredYaw - c.root.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+          c.root.rotation.y += diff * Math.min(1, dt * (isLeader ? 12 : 8));
+          if (speed > 0.14) turnBank = THREE.MathUtils.clamp(-diff * 0.25 * (speed / 3.8), -0.14, 0.14);
+        }
+
+        c.selRing.visible = isLeader || c.isFollowing;
+        if (c.selRing.visible) c.selRing.material.color.setHex(isLeader ? 0x38bdf8 : 0x10b981);
+
+        c.crouchBlend = THREE.MathUtils.lerp(c.crouchBlend, c.crouching ? 1 : 0, Math.min(1, dt * 10));
+        const walkRatio = THREE.MathUtils.clamp(speed / 2.0, 0, 1);
+        const runRatio = THREE.MathUtils.clamp((speed - 2.0) / 1.85, 0, 1);
+        c.walkPhase += dt * (2.2 + walkRatio * 7.2 + runRatio * 4.5);
+        const sL = Math.sin(c.walkPhase), sR = Math.sin(c.walkPhase + Math.PI);
+
+        if (isLeader && walkRatio > 0.28 && c.grounded) {
+          const sign = sL >= 0 ? 1 : -1;
+          if (sign !== c.lastStepSign) { c.lastStepSign = sign; playFootstep(runRatio > 0.35); }
+        }
+
+        const crouchDrop = c.crouchBlend * 0.14;
+        const bob = walkRatio > 0.05 ? Math.abs(Math.cos(c.walkPhase)) * (0.028 * walkRatio + 0.022 * runRatio) : Math.sin(time * 2.1 + c.index) * 0.006;
+        c.pelvis.position.x = (1 - walkRatio) * Math.sin(time * 0.95 + c.index * 1.4) * 0.008;
+        c.pelvis.position.y = THREE.MathUtils.lerp(c.pelvis.position.y, c.baseHipY - crouchDrop + bob - c.landSquash, Math.min(1, dt * 14));
+        c.pelvis.rotation.z = sL * (0.045 * walkRatio + 0.03 * runRatio) + turnBank;
+        c.lowerSpine.rotation.x = 0.07 * walkRatio + 0.12 * runRatio + c.crouchBlend * 0.24 + (leisureMode === 'STRETCH' ? -0.18 * Math.sin(time * 2.2) : 0);
+        c.midSpine.rotation.y = -sL * (0.08 * walkRatio + 0.06 * runRatio);
+        c.upperChest.rotation.x = Math.sin(time * 2.1 + c.index) * 0.014;
+
+        // Cabeça reage ao estado de descanso (olhando pro celular, acenando na conversa ou olhando ao redor)
+        if (leisureMode === 'PHONE') {
+          c.head.rotation.x = 0.34;
+          c.head.rotation.y = 0.12 + Math.sin(time * 1.6) * 0.06;
+        } else if (leisureMode === 'TALK') {
+          c.head.rotation.x = Math.sin(time * 4.2 + c.index) * 0.10;
+          c.head.rotation.y = Math.sin(time * 2.4 + c.index) * 0.14;
+        } else {
+          c.head.rotation.x = 0;
+          c.head.rotation.y = (1 - walkRatio) * Math.sin(time * 0.85 + c.index * 1.9) * 0.18;
+        }
+
+        // Animação biomecânica das pernas (pulo, caminhada, corrida e agachamento)
+        if (!c.grounded) {
+          c.leftLeg.hip.rotation.x = -0.58; c.leftLeg.knee.rotation.x = 0.95; c.leftLeg.ankle.rotation.x = 0.25;
+          c.rightLeg.hip.rotation.x = -0.35; c.rightLeg.knee.rotation.x = 0.72; c.rightLeg.ankle.rotation.x = 0.15;
+        } else {
+          const legAmp = 0.65 * walkRatio + 0.38 * runRatio;
+          const kneeAmp = 0.78 * walkRatio + 0.45 * runRatio;
+          c.leftLeg.hip.rotation.x = sL * legAmp - c.crouchBlend * 0.68 - c.landSquash * 2.2;
+          c.leftLeg.knee.rotation.x = Math.max(0, -sL * kneeAmp) + c.crouchBlend * 1.08 + c.landSquash * 4.2;
+          c.leftLeg.ankle.rotation.x = -sL * 0.20 * walkRatio;
+          c.rightLeg.hip.rotation.x = sR * legAmp - c.crouchBlend * 0.68 - c.landSquash * 2.2;
+          c.rightLeg.knee.rotation.x = Math.max(0, -sR * kneeAmp) + c.crouchBlend * 1.08 + c.landSquash * 4.2;
+          c.rightLeg.ankle.rotation.x = -sR * 0.20 * walkRatio;
+        }
+
+        const actP = c.actionTimer > 0 ? Math.sin((c.actionTimer / 0.36) * Math.PI) : 0;
+        if (c.gearDrawn) {
+          c.rightArm.shoulder.rotation.set(-1.25 - actP * 0.22, 0, -0.08);
+          c.rightArm.elbow.rotation.set(-0.22 - actP * 0.20, 0, 0);
+          c.leftArm.shoulder.rotation.set(sR * (0.50 * walkRatio + 0.30 * runRatio), 0, 0.12);
+          c.leftArm.elbow.rotation.set(-0.24 - 0.30 * walkRatio, 0, 0);
+          applyFingerPose(c.rightArm, c.gearKind === 'blaster' ? 'trigger' : 'grip', dt);
+          applyFingerPose(c.leftArm, 'open', dt);
+        } else if (leisureMode === 'PHONE') {
+          // Segurando celular na mão esquerda e deslizando a tela com a direita
+          c.leftArm.shoulder.rotation.set(-0.68, 0.28, 0.18);
+          c.leftArm.elbow.rotation.set(-1.18, 0, 0);
+          c.rightArm.shoulder.rotation.set(-0.62, -0.32, -0.14);
+          c.rightArm.elbow.rotation.set(-1.05 + Math.sin(time * 5.5 + c.index) * 0.14, 0, 0);
+          applyFingerPose(c.leftArm, 'grip', dt);
+          applyFingerPose(c.rightArm, 'trigger', dt);
+        } else if (leisureMode === 'SMOKE') {
+          // Leva o cigarro à boca periodicamente e depois abaixa relaxado
+          const puffWave = Math.max(0, Math.sin(time * 1.35 + c.index));
+          c.rightArm.shoulder.rotation.set(-0.42 - puffWave * 0.92, -0.18 * puffWave, -0.12);
+          c.rightArm.elbow.rotation.set(-0.55 - puffWave * 1.15, 0, 0);
+          c.leftArm.shoulder.rotation.set(0.06, 0, 0.14);
+          c.leftArm.elbow.rotation.set(-0.28, 0, 0);
+          applyFingerPose(c.rightArm, 'grip', dt);
+          applyFingerPose(c.leftArm, 'open', dt);
+        } else if (leisureMode === 'STRETCH') {
+          // Espreguiçando: os dois braços sobem bem acima da cabeça!
+          const st = Math.sin(time * 1.8 + c.index) * 0.14;
+          c.leftArm.shoulder.rotation.set(-2.75 + st, 0, 0.32);
+          c.leftArm.elbow.rotation.set(-0.22, 0, 0);
+          c.rightArm.shoulder.rotation.set(-2.75 - st, 0, -0.32);
+          c.rightArm.elbow.rotation.set(-0.22, 0, 0);
+          applyFingerPose(c.leftArm, 'open', dt);
+          applyFingerPose(c.rightArm, 'open', dt);
+        } else if (leisureMode === 'TALK' && walkRatio < 0.15) {
+          // Gesticulando naturalmente enquanto conversa com o colega
+          const g1 = Math.sin(time * 4.5 + c.index * 2.1);
+          const g2 = Math.cos(time * 3.8 + c.index * 1.7);
+          c.rightArm.shoulder.rotation.set(-0.55 + g1 * 0.26, -0.18, -0.14);
+          c.rightArm.elbow.rotation.set(-0.92 + g2 * 0.28, 0, 0);
+          c.leftArm.shoulder.rotation.set(-0.48 + g2 * 0.22, 0.18, 0.14);
+          c.leftArm.elbow.rotation.set(-0.85 - g1 * 0.24, 0, 0);
+          applyFingerPose(c.leftArm, 'open', dt);
+          applyFingerPose(c.rightArm, 'open', dt);
+        } else {
+          c.leftArm.shoulder.rotation.set(sR * (0.55 * walkRatio + 0.35 * runRatio), 0, 0.08);
+          c.leftArm.elbow.rotation.set(-0.14 - 0.35 * walkRatio, 0, 0);
+          c.rightArm.shoulder.rotation.set(sL * (0.55 * walkRatio + 0.35 * runRatio), 0, -0.08);
+          c.rightArm.elbow.rotation.set(-0.14 - 0.35 * walkRatio, 0, 0);
+          applyFingerPose(c.leftArm, 'open', dt);
+          applyFingerPose(c.rightArm, 'open', dt);
+        }
+      }
+    }
+
+    function updateProjectilesAndFX(dt) {
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life += dt;
+        if (p.type === 'cannon') p.vel.y -= 4.2 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.lookAt(_vB.copy(p.mesh.position).add(p.vel));
+        if (p.mesh.position.y <= 0.12 || p.life >= p.maxLife) {
+          if (p.type === 'cannon') {
+            for (let k = 0; k < 10; k++) {
+              spawnPuff(p.mesh.position, k < 5 ? 0xf97316 : 0x52525b, 1.25, 2.0, 0.68);
+            }
+          }
+          worldRoot.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+      for (let i = fxPuffs.length - 1; i >= 0; i--) {
+        const fx = fxPuffs[i];
+        fx.life += dt;
+        const k = fx.life / fx.maxLife;
+        fx.mesh.position.x += fx.vx * dt;
+        fx.mesh.position.y += fx.vy * dt;
+        fx.mesh.position.z += fx.vz * dt;
+        if (fx.isRing) {
+          fx.mesh.scale.setScalar(0.8 + k * 2.8);
+          fx.mesh.material.opacity = (1 - k) * 0.85;
+        } else {
+          fx.vy *= 0.94;
+          fx.mesh.scale.setScalar(Math.max(0.01, fx.baseScale * (1 - k * 0.85)));
+        }
+        if (k >= 1) {
+          worldRoot.remove(fx.mesh);
+          fx.mesh.material.dispose();
+          fxPuffs.splice(i, 1);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. LOOP PRINCIPAL (72–90 FPS WEBXR / DESKTOP)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let screenAccum = 0;
+    updateCockpitScreens(0, 0);
+    updateHUD();
+
+    function startLoop() {
+      renderer.setAnimationLoop((timestamp, frame) => {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const time = clock.elapsedTime;
+
+        if (xrState.isAR) {
+          updateQuestControllers(frame);
+        } else {
+          if (camLerpTarget) {
+            camera.position.lerp(camLerpTarget.pos, Math.min(1, dt * 5.5));
+            controls.target.lerp(camLerpTarget.target, Math.min(1, dt * 5.5));
+            if (camera.position.distanceTo(camLerpTarget.pos) < 0.04) camLerpTarget = null;
+          }
+          controls.update();
+        }
+
+        updateTankhead(dt, time);
+        updateCharacters(dt, time);
+        updateProjectilesAndFX(dt);
+
+        screenAccum += dt;
+        if (screenAccum >= 0.08) {
+          screenAccum = 0;
+          const crewInside = characters.filter(c => c.crewState === 'SEATED').length;
+          updateCockpitScreens(time, crewInside);
+        }
+
+        renderer.render(scene, camera);
+      });
+    }
+
+    if (document.readyState === 'complete') startLoop();
+    else window.addEventListener('load', startLoop);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
